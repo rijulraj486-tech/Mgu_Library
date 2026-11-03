@@ -1,0 +1,224 @@
+body {
+    overflow-x: hidden;
+    background: #f5f7fb;
+    color: #1f2937;
+}
+
+#wrapper {
+    display: flex;
+}
+
+#sidebar-wrapper {
+    min-height: 100vh;
+    width: 260px;
+    color: #fff;
+}
+
+#sidebar-wrapper .sidebar-heading {
+    padding: 1rem 1.25rem;
+    font-size: 1.18rem;
+    font-weight: 700;
+}
+
+#sidebar-wrapper .list-group-item {
+    color: #d7dee8;
+    border: 0;
+    padding: 0.95rem 1.25rem;
+}
+
+#sidebar-wrapper .list-group-item:hover,
+#sidebar-wrapper .list-group-item.active {
+    background-color: #475569 !important;
+    color: #fff;
+}
+
+#sidebar-wrapper .list-group-item i {
+    margin-right: 10px;
+    width: 18px;
+}
+
+#page-content-wrapper {
+    flex: 1;
+    min-width: 0;
+}
+
+.staff-shell {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+}
+
+.staff-hero,
+.staff-panel,
+.staff-card {
+    background: #fff;
+    border: 1px solid #e5ebf4;
+    border-radius: 8px;
+    box-shadow: 0 18px 36px -32px rgba(15, 23, 42, 0.35);
+}
+
+.staff-hero {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 18px;
+    padding: 28px;
+}
+
+.staff-hero h1 {
+    margin: 0 0 8px;
+    color: #10243f;
+    font-size: 2rem;
+    font-weight: 700;
+}
+
+.staff-hero p,
+.staff-panel p {
+    margin: 0;
+    color: #607086;
+    line-height: 1.65;
+}
+
+.staff-kicker {
+    display: inline-flex;
+    margin-bottom: 10px;
+    color: #7a4d00;
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+}
+
+.staff-stat-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.staff-stat {
+    padding: 20px;
+    border-radius: 8px;
+    background: #fff;
+    border: 1px solid #e5ebf4;
+}
+
+.staff-stat strong {
+    display: block;
+    color: #10243f;
+    font-size: 2rem;
+    line-height: 1;
+}
+
+.staff-stat span {
+    display: block;
+    margin-top: 8px;
+    color: #5f6f84;
+    font-weight: 600;
+}
+
+.staff-panel {
+    padding: 24px;
+}
+
+.staff-panel-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 14px;
+    align-items: flex-start;
+    margin-bottom: 18px;
+}
+
+.staff-panel h2,
+.staff-panel h3 {
+    margin: 0;
+    color: #10243f;
+    font-weight: 700;
+}
+
+.staff-grid-two {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+}
+
+.staff-table th {
+    background: #10243f;
+    color: #fff;
+    border-color: #10243f;
+}
+
+.status-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 7px 11px;
+    border-radius: 999px;
+    font-size: 0.82rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.status-badge.pending { background: #fff3cd; color: #7a5b00; }
+.status-badge.under-review { background: #dff3ff; color: #145575; }
+.status-badge.need-correction { background: #ffe8cc; color: #8a4b00; }
+.status-badge.recommended-approval,
+.status-badge.approved { background: #d4edda; color: #1e7e34; }
+.status-badge.recommended-rejection { background: #f8d7da; color: #a71d2a; }
+.status-badge.closed { background: #e2e3e5; color: #4b5563; }
+
+.activity-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.activity-item {
+    padding: 14px 16px;
+    border: 1px solid #e8edf4;
+    border-radius: 8px;
+    background: #f8fafc;
+}
+
+.doc-card {
+    height: 100%;
+    padding: 18px;
+    border: 1px solid #e3eaf3;
+    border-radius: 8px;
+    background: #f8fafc;
+}
+
+.doc-preview {
+    min-height: 120px;
+    display: flex;
+    align-items: center;
+    margin-bottom: 14px;
+}
+
+.doc-preview img {
+    max-width: 100%;
+    border-radius: 8px;
+    border: 1px solid #d8e0ea;
+}
+
+@media (max-width: 1199px) {
+    .staff-stat-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 991px) {
+    #wrapper {
+        flex-direction: column;
+    }
+
+    #sidebar-wrapper {
+        width: 100%;
+        min-height: auto;
+    }
+
+    .staff-grid-two,
+    .staff-stat-grid {
+        grid-template-columns: 1fr;
+    }
+}

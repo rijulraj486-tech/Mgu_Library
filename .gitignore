@@ -1,0 +1,25 @@
+# Local dependencies and editor settings
+/vendor/
+/.venv/
+/.vscode/
+
+# Local credentials and environment-specific configuration
+/config/*.local.php
+/.env
+/.env.*
+!/\.env.example
+
+# Runtime logs and user-submitted documents
+/admin/log_archives/*
+!/admin/log_archives/.htaccess
+/uploads/*
+!/uploads/department-library/
+!/uploads/department-library/**
+!/uploads/page-content/
+!/uploads/page-content/**
+!/uploads/divyangjan-ability-centre/
+!/uploads/divyangjan-ability-centre/**
+
+# OS-generated files
+.DS_Store
+Thumbs.db
