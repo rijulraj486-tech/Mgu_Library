@@ -1,6 +1,7 @@
 <?php
 // header.php
 require_once __DIR__ . '/config/session_helper.php';
+require_once __DIR__ . '/config/security.php';
 
 if (session_status() === PHP_SESSION_NONE) {
     mgu_require_session();
@@ -148,6 +149,7 @@ if (!function_exists('get_page_content')) {
         $stmt->execute([$slug]);
         $page = $stmt->fetch(PDO::FETCH_ASSOC);
         if ($page && isset($page['content']) && trim($page['content']) !== '') {
+            $page['content'] = mgu_sanitize_rich_html((string) $page['content']);
             return $page;
         }
         return null;

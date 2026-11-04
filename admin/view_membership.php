@@ -364,7 +364,7 @@ function view_field($label, $value)
                 <div class="asset-card">
                     <strong>Photo</strong>
                     <?php if (!empty($member['photo'])): ?>
-                        <img src="../uploads/<?php echo htmlspecialchars($member['photo']); ?>" alt="Photo">
+                        <img src="../document_download.php?source=membership&amp;id=<?php echo (int) $member['id']; ?>&amp;field=photo" alt="Photo">
                     <?php else: ?>
                         <em>Not provided</em>
                     <?php endif; ?>
@@ -374,7 +374,7 @@ function view_field($label, $value)
                 <div class="asset-card">
                     <strong>Signature</strong>
                     <?php if (!empty($member['signature'])): ?>
-                        <img src="../uploads/<?php echo htmlspecialchars($member['signature']); ?>" alt="Signature">
+                        <img src="../document_download.php?source=membership&amp;id=<?php echo (int) $member['id']; ?>&amp;field=signature" alt="Signature">
                     <?php else: ?>
                         <em>Not provided</em>
                     <?php endif; ?>
@@ -384,7 +384,7 @@ function view_field($label, $value)
                 <div class="asset-card">
                     <strong>Recommendation</strong>
                     <?php if (!empty($member['recommendation'])): ?>
-                        <a href="../uploads/<?php echo htmlspecialchars($member['recommendation']); ?>" target="_blank" rel="noopener">View uploaded file</a>
+                        <a href="../document_download.php?source=membership&amp;id=<?php echo (int) $member['id']; ?>&amp;field=recommendation" target="_blank" rel="noopener">View uploaded file</a>
                     <?php else: ?>
                         <em>Not provided</em>
                     <?php endif; ?>

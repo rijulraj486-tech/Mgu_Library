@@ -7,6 +7,7 @@
  * again or leave the visitor on a partially-rendered contact page.
  */
 require_once __DIR__ . '/config/database.php';
+require_once __DIR__ . '/config/security.php';
 require_once __DIR__ . '/config/contact_messages.php';
 require_once __DIR__ . '/config/mail_helper.php';
 
@@ -20,10 +21,16 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
     librarian_message_redirect('invalid_request');
 }
 
-$name = trim(strip_tags((string) ($_POST['name'] ?? '')));
-$email = filter_var(trim((string) ($_POST['email'] ?? '')), FILTER_SANITIZE_EMAIL);
-$subject = trim(strip_tags((string) ($_POST['subject'] ?? '')));
-$message = trim((string) ($_POST['message'] ?? ''));
+mgu_require_form_csrf();
+$retry_after = mgu_rate_limit_retry_after('ask-a-librarian', 8, 900);
+if ($retry_after > 0) {
+    librarian_message_redirect('rate_limited');
+}
+
+$name = mb_substr(trim(strip_tags((string) ($_POST['name'] ?? ''))), 0, 150);
+$email = trim((string) ($_POST['email'] ?? ''));
+$subject = mb_substr(trim(strip_tags((string) ($_POST['subject'] ?? ''))), 0, 255);
+$message = mb_substr(trim((string) ($_POST['message'] ?? '')), 0, 5000);
 
 if ($name === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || $subject === '' || $message === '') {
     librarian_message_redirect('invalid');
@@ -41,6 +48,7 @@ try {
     if (!$stored) {
         librarian_message_redirect('failed');
     }
+    mgu_rate_limit_record_attempt('ask-a-librarian', 900);
 } catch (Throwable $exception) {
     error_log('Ask a Librarian message could not be stored: ' . $exception->getMessage());
     librarian_message_redirect('failed');

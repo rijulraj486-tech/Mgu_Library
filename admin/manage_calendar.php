@@ -23,15 +23,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete'])) {
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_event'])) {
     require_csrf();
     $image_path = ''; // Default empty
-    if (isset($_FILES['image']) && $_FILES['image']['error'] === 0) {
-        $target_dir = "../img/events/";
-        if (!is_dir($target_dir)) {
-            mkdir($target_dir, 0777, true);
+    if (isset($_FILES['image']) && $_FILES['image']['error'] === UPLOAD_ERR_OK) {
+        $filename = mgu_upload_image_file($_FILES['image'], '../img/events/');
+        if ($filename === false) {
+            admin_redirect('manage_calendar.php?status=upload_error');
         }
-        $image_name = uniqid() . '_' . basename($_FILES["image"]["name"]);
-        $target_file = $target_dir . $image_name;
-        if (move_uploaded_file($_FILES["image"]["tmp_name"], $target_file)) {
-            $image_path = "img/events/" . $image_name;
+        if ($filename !== '') {
+            $image_path = 'img/events/' . $filename;
         }
     }
 
@@ -91,7 +89,7 @@ $calendar_events = $pdo->query('SELECT * FROM calendar_events ORDER BY event_dat
     </tbody>
 </table>
 
-<?php 
+<?php
 // Corrected path to include the footer from the 'partials' folder
-include 'partials/footer.php'; 
+include 'partials/footer.php';
 ?>

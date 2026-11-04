@@ -22,28 +22,26 @@ if (!$event) {
 // Handle update
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_event'])) {
     require_csrf();
-	
+
     $image_path = $event['image']; // Keep old image unless replaced
 
-    if (isset($_FILES['image']) && $_FILES['image']['error'] === 0) {
-        $target_dir = "../img/events/";
-        if (!is_dir($target_dir)) {
-            mkdir($target_dir, 0777, true);
+    if (isset($_FILES['image']) && $_FILES['image']['error'] === UPLOAD_ERR_OK) {
+        $filename = mgu_upload_image_file($_FILES['image'], '../img/events/');
+        if ($filename === false) {
+            http_response_code(400);
+            exit('Invalid image upload.');
         }
-        $image_name = uniqid() . '_' . basename($_FILES["image"]["name"]);
-        $target_file = $target_dir . $image_name;
-
-        if (move_uploaded_file($_FILES["image"]["tmp_name"], $target_file)) {
+        if ($filename !== '') {
             // Delete old image if exists
             if (!empty($event['image']) && file_exists("../" . $event['image'])) {
                 unlink("../" . $event['image']);
             }
-            $image_path = "img/events/" . $image_name;
+            $image_path = 'img/events/' . $filename;
         }
     }
 
     $is_featured = isset($_POST['is_featured']) ? 1 : 0;
-    $stmt = $pdo->prepare("UPDATE calendar_events 
+    $stmt = $pdo->prepare("UPDATE calendar_events
                            SET title = ?, description = ?, location = ?, event_date = ?, event_time = ?, image = ?, is_featured = ?
                            WHERE id = ?");
     $stmt->execute([

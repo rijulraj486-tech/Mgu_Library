@@ -20,9 +20,16 @@ $error = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     staff_require_csrf();
 
-    $selected_role = ($_POST['account_type'] ?? 'admin') === 'staff' ? 'staff' : 'admin';
-    $username = trim((string) ($_POST['username'] ?? ''));
-    $password = trim((string) ($_POST['password'] ?? ''));
+    $retry_after = mgu_rate_limit_retry_after('login');
+    if ($retry_after > 0) {
+        http_response_code(429);
+        header('Retry-After: ' . $retry_after);
+        $error = 'Too many unsuccessful sign-in attempts. Please try again in ' . (int) ceil($retry_after / 60) . ' minute(s).';
+    } else {
+
+        $selected_role = ($_POST['account_type'] ?? 'admin') === 'staff' ? 'staff' : 'admin';
+        $username = trim((string) ($_POST['username'] ?? ''));
+        $password = (string) ($_POST['password'] ?? '');
 
     if ($username === '' || $password === '') {
         $error = 'Please enter both username and password.';
@@ -33,16 +40,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($user && password_verify($password, $user['password'])) {
             session_regenerate_id(true);
+            mgu_rate_limit_clear('login');
+            unset($_SESSION['staff_logged_in'], $_SESSION['staff_id'], $_SESSION['staff_username'], $_SESSION['staff_name']);
             $_SESSION['admin_logged_in'] = true;
             $_SESSION['admin_username'] = $user['username'];
             $_SESSION['admin_id'] = $user['id'];
             $_SESSION['admin_login_ip'] = staff_client_ip();
             $_SESSION['admin_login_user_agent'] = substr((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 255);
             $_SESSION['admin_login_at'] = date('Y-m-d H:i:s');
+            mgu_mark_authenticated_session();
+            if (password_needs_rehash($user['password'], PASSWORD_DEFAULT)) {
+                $pdo->prepare('UPDATE admins SET password = ? WHERE id = ?')->execute([password_hash($password, PASSWORD_DEFAULT), (int) $user['id']]);
+            }
             header('Location: admin/index.php');
             exit;
         }
 
+        mgu_rate_limit_record_failure('login');
         $error = 'Invalid admin username or password.';
     } else {
         $stmt = $pdo->prepare("SELECT * FROM staff WHERE username = ? AND status = 'Active'");
@@ -51,6 +65,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($staff && password_verify($password, $staff['password'])) {
             session_regenerate_id(true);
+            mgu_rate_limit_clear('login');
+            unset($_SESSION['admin_logged_in'], $_SESSION['admin_id'], $_SESSION['admin_username']);
             $_SESSION['staff_logged_in'] = true;
             $_SESSION['staff_id'] = (int) $staff['staff_id'];
             $_SESSION['staff_username'] = $staff['username'];
@@ -58,12 +74,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $_SESSION['staff_login_ip'] = staff_client_ip();
             $_SESSION['staff_login_user_agent'] = substr((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 255);
             $_SESSION['staff_login_at'] = date('Y-m-d H:i:s');
+            mgu_mark_authenticated_session();
+            if (password_needs_rehash($staff['password'], PASSWORD_DEFAULT)) {
+                $pdo->prepare('UPDATE staff SET password = ? WHERE staff_id = ?')->execute([password_hash($password, PASSWORD_DEFAULT), (int) $staff['staff_id']]);
+            }
             staff_log_action($pdo, (int) $staff['staff_id'], null, 'Staff Login', 'Staff signed in successfully.');
             header('Location: staff/index.php');
             exit;
         }
 
+        mgu_rate_limit_record_failure('login');
         $error = 'Invalid staff username, password, or inactive staff account.';
+    }
     }
 }
 ?>

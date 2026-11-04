@@ -1,5 +1,7 @@
 <?php
 
+require_once __DIR__ . '/upload_helper.php';
+
 function department_library_ensure_schema(PDO $pdo) {
     $pdo->exec("
         CREATE TABLE IF NOT EXISTS department_library (
@@ -163,35 +165,13 @@ function department_library_default_description($department) {
 }
 
 function department_library_upload_image($file, $current_image = null) {
-    if (!isset($file) || !isset($file['error']) || $file['error'] !== UPLOAD_ERR_OK) {
+    if (!is_array($file) || ($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
         return $current_image;
     }
-
-    $tmp_name = $file['tmp_name'];
-    $info = @getimagesize($tmp_name);
-    if ($info === false) {
-        return $current_image;
-    }
-
-    $allowed = [
-        IMAGETYPE_JPEG => 'jpg',
-        IMAGETYPE_PNG => 'png',
-        IMAGETYPE_WEBP => 'webp',
-    ];
-    if (!isset($allowed[$info[2]])) {
-        return $current_image;
-    }
-
     $target_dir = dirname(__DIR__) . '/uploads/department-library/';
-    if (!is_dir($target_dir)) {
-        mkdir($target_dir, 0777, true);
-    }
-
-    $filename = uniqid('deptlib_', true) . '.' . $allowed[$info[2]];
-    $target_file = $target_dir . $filename;
-    if (!move_uploaded_file($tmp_name, $target_file)) {
+    $filename = mgu_upload_image_file($file, $target_dir, 2 * 1024 * 1024);
+    if ($filename === false || $filename === '') {
         return $current_image;
     }
-
     return 'uploads/department-library/' . $filename;
 }

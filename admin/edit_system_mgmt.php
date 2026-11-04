@@ -40,33 +40,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_system'])) {
     }
 
     if (isset($_FILES['image']) && ($_FILES['image']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
-        $allowed_extensions = ['jpg', 'jpeg', 'png', 'webp'];
-        $extension = strtolower(pathinfo($_FILES['image']['name'], PATHINFO_EXTENSION));
-
-        if (!in_array($extension, $allowed_extensions, true)) {
-            $form_errors[] = 'Please upload a JPG, JPEG, PNG, or WEBP image.';
-        } elseif (($_FILES['image']['error'] ?? UPLOAD_ERR_OK) !== UPLOAD_ERR_OK) {
-            $form_errors[] = 'The image upload failed. Please try again.';
+        $filename = mgu_upload_image_file($_FILES['image'], dirname(__DIR__) . '/img/');
+        if ($filename === false || $filename === '') {
+            $form_errors[] = 'Please upload a valid JPG, PNG, GIF, or WEBP image (maximum 2 MB).';
         } else {
-            $target_dir = dirname(__DIR__) . '/img/';
-            if (!is_dir($target_dir)) {
-                mkdir($target_dir, 0775, true);
-            }
-
-            $image_name = uniqid('system_', true) . '.' . $extension;
-            $target_file = $target_dir . $image_name;
-
-            if (move_uploaded_file($_FILES['image']['tmp_name'], $target_file)) {
                 if (!empty($system['image'])) {
                     $old_image = dirname(__DIR__) . '/' . ltrim($system['image'], '/');
                     if (is_file($old_image) && strpos($system['image'], 'img/') === 0) {
                         @unlink($old_image);
                     }
                 }
-                $image_path = 'img/' . $image_name;
-            } else {
-                $form_errors[] = 'The new image could not be saved.';
-            }
+                $image_path = 'img/' . $filename;
         }
     }
 

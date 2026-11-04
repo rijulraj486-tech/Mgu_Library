@@ -46,6 +46,8 @@ if (!function_exists('require_csrf')) {
 }
 echo "<script>try{localStorage.setItem('mgu_admin_session_changed', Date.now().toString());}catch(e){}</script>";
 require_once dirname(__DIR__, 2) . '/config/database.php';
+require_once dirname(__DIR__, 2) . '/config/security.php';
+require_once dirname(__DIR__, 2) . '/config/upload_helper.php';
 ?>
 <!DOCTYPE html>
 <html lang="en">

@@ -1,22 +1,28 @@
 <?php
 // contact.php
 $body_class = 'page-contact';
-include 'header.php';
-$page_data = get_page_content('contact');
+require_once __DIR__ . '/config/security.php';
+require_once __DIR__ . '/config/database.php';
 require_once 'config/contact_messages.php';
 require_once 'config/mail_helper.php';
 	
 // Contact form handler logic
 $form_message = '';
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
-	    $name = strip_tags(trim($_POST["name"]));
-	    $email = filter_var(trim($_POST["email"]), FILTER_SANITIZE_EMAIL);
-	    $department = strip_tags(trim($_POST["department"] ?? ''));
-	    $library_number = strip_tags(trim($_POST["library_number"] ?? ''));
-	    $subject = strip_tags(trim($_POST["subject"]));
-	    $message = trim($_POST["message"]);
+	    mgu_require_form_csrf();
+	    $retry_after = mgu_rate_limit_retry_after('contact-form', 8, 900);
+	    $name = mb_substr(strip_tags(trim((string) ($_POST["name"] ?? ''))), 0, 150);
+	    $email = trim((string) ($_POST["email"] ?? ''));
+	    $department = mb_substr(strip_tags(trim((string) ($_POST["department"] ?? ''))), 0, 150);
+	    $library_number = mb_substr(strip_tags(trim((string) ($_POST["library_number"] ?? ''))), 0, 80);
+	    $subject = mb_substr(strip_tags(trim((string) ($_POST["subject"] ?? ''))), 0, 255);
+	    $message = mb_substr(trim((string) ($_POST["message"] ?? '')), 0, 5000);
 
-	    if ($name === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || $subject === '' || $message === '') {
+	    if ($retry_after > 0) {
+	        http_response_code(429);
+	        header('Retry-After: ' . $retry_after);
+	        $form_message = '<div class="alert alert-warning" role="alert">Too many messages were submitted from this connection. Please try again later.</div>';
+	    } elseif ($name === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || $subject === '' || $message === '') {
 	        $form_message = '<div class="alert alert-danger" role="alert">Please fill in all required fields with valid information.</div>';
 	    } else {
 	        $stored = store_contact_message($pdo, [
@@ -62,12 +68,16 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 	        }
 
 	        if ($stored) {
+	            mgu_rate_limit_record_attempt('contact-form', 900);
 	            $form_message = '<div class="alert alert-success" role="alert">Thank you for your message. It has been received successfully.' . htmlspecialchars($mail_notice) . '</div>';
 	        } else {
 	            $form_message = '<div class="alert alert-danger" role="alert">Your message could not be saved. Please try again.</div>';
 	        }
 	    }
 	}
+
+include 'header.php';
+$page_data = get_page_content('contact');
 ?>
 
 <!-- start banner Area -->
@@ -152,6 +162,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                 <div class="contact-form-wrapper">
                     <?php if ($form_message) echo $form_message; ?>
                     <form class="form-area" action="contact.php" method="post">
+	                    <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(mgu_form_csrf_token(), ENT_QUOTES, 'UTF-8'); ?>">
                         <div class="row">   
                             <div class="col-lg-6 form-group">
                                 <input name="name" placeholder="Enter your name" class="common-input mb-20 form-control" required="" type="text">

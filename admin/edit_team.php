@@ -33,16 +33,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $display_order = $_POST['display_order'] ?? 0;
     $image_path = $member['image'];
 
-    if (isset($_FILES['image']) && $_FILES['image']['error'] === 0) {
-        $target_dir = "../img/team/";
-        if (!is_dir($target_dir)) { mkdir($target_dir, 0777, true); }
-        $image_name = uniqid() . '_' . basename($_FILES["image"]["name"]);
-        $target_file = $target_dir . $image_name;
-        if (move_uploaded_file($_FILES["image"]["tmp_name"], $target_file)) {
+    if (isset($_FILES['image']) && $_FILES['image']['error'] === UPLOAD_ERR_OK) {
+        $filename = mgu_upload_image_file($_FILES['image'], '../img/team/');
+        if ($filename === false) {
+            http_response_code(400);
+            exit('Invalid image upload.');
+        }
+        if ($filename !== '') {
             if (!empty($member['image']) && $member['image'] !== $default_team_image && file_exists("../" . $member['image'])) {
                 unlink("../" . $member['image']);
             }
-            $image_path = "img/team/" . $image_name;
+            $image_path = 'img/team/' . $filename;
         }
     }
 

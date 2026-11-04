@@ -105,21 +105,15 @@ $approved_count = (int) $pdo->query("SELECT COUNT(*) FROM grammarly_applications
 $declined_count = (int) $pdo->query("SELECT COUNT(*) FROM grammarly_applications WHERE status = 'Declined'")->fetchColumn();
 $closed_count = (int) $pdo->query("SELECT COUNT(*) FROM grammarly_applications WHERE status = 'Closed'")->fetchColumn();
 
-function grammarly_file_button(string $filename, string $label): string
+function grammarly_file_button(int $application_id, string $field, string $filename, string $label): string
 {
     $filename = trim($filename);
     if ($filename === '') {
         return '<span class="text-muted">Not uploaded</span>';
     }
 
-    $relative_path = ltrim($filename, '/');
-    if (strpos($relative_path, 'uploads/') !== 0) {
-        $relative_path = 'uploads/' . $relative_path;
-    }
-
-    $segments = array_map('rawurlencode', explode('/', $relative_path));
-    $href = '../' . implode('/', $segments);
-    $extension = strtolower(pathinfo($relative_path, PATHINFO_EXTENSION));
+    $href = '../document_download.php?source=grammarly&id=' . $application_id . '&field=' . rawurlencode($field);
+    $extension = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
 
     return '<button type="button" class="btn btn-sm btn-outline-primary mb-2 grammarly-file-trigger" data-toggle="modal" data-target="#grammarlyFileModal" data-file-href="' . htmlspecialchars($href) . '" data-file-title="' . htmlspecialchars($label) . '" data-file-ext="' . htmlspecialchars($extension) . '">' . htmlspecialchars($label) . '</button>';
 }
@@ -289,8 +283,8 @@ function grammarly_file_button(string $filename, string $label): string
                             <td><?php echo htmlspecialchars($item['membership']); ?></td>
                             <td>
                                 <div class="grammarly-file-stack">
-                                    <?php echo grammarly_file_button((string) ($item['signature'] ?? ''), 'Signature'); ?>
-                                    <?php echo grammarly_file_button((string) ($item['recommendation'] ?? ''), 'Recommendation'); ?>
+                                    <?php echo grammarly_file_button((int) $item['id'], 'signature', (string) ($item['signature'] ?? ''), 'Signature'); ?>
+                                    <?php echo grammarly_file_button((int) $item['id'], 'recommendation', (string) ($item['recommendation'] ?? ''), 'Recommendation'); ?>
                                 </div>
                             </td>
                             <td><?php echo !empty($item['created_at']) ? htmlspecialchars(date('M j, Y g:i A', strtotime($item['created_at']))) : '-'; ?></td>

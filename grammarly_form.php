@@ -89,13 +89,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $programme_value = $form['programme'] === 'Others' ? $form['other_programme'] : $form['programme'];
 
     if (empty($errors)) {
-        $upload_dir = __DIR__ . '/uploads/';
+        $upload_dir = __DIR__ . '/uploads/private/grammarly/';
         if (!is_dir($upload_dir)) {
             mkdir($upload_dir, 0750, true);
         }
 
         $signature_name = mgu_upload_file($_FILES['signature'], $upload_dir, $image_types);
         $recommend_name = mgu_upload_file($_FILES['recommend'], $upload_dir, $document_types);
+        if ($signature_name !== false && $signature_name !== '') {
+            $signature_name = 'private/grammarly/' . $signature_name;
+        }
+        if ($recommend_name !== false && $recommend_name !== '') {
+            $recommend_name = 'private/grammarly/' . $recommend_name;
+        }
         if ($signature_name === false) {
             $errors['signature'] = 'Signature upload failed';
         }

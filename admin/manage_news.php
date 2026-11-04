@@ -10,30 +10,11 @@ if (!function_exists('admin_news_upload_image')) {
             return '';
         }
 
-        if (($file['error'] ?? UPLOAD_ERR_OK) !== UPLOAD_ERR_OK) {
+        $filename = mgu_upload_image_file($file, '../img/blog/');
+        if ($filename === false || $filename === '') {
             return false;
         }
-
-        $allowed_extensions = ['jpg', 'jpeg', 'png', 'webp', 'gif'];
-        $extension = strtolower(pathinfo((string) $file['name'], PATHINFO_EXTENSION));
-        if (!in_array($extension, $allowed_extensions, true)) {
-            return false;
-        }
-
-        $target_dir = '../img/blog/';
-        if (!is_dir($target_dir)) {
-            mkdir($target_dir, 0777, true);
-        }
-
-        $safe_name = preg_replace('/[^a-zA-Z0-9._-]/', '-', basename((string) $file['name']));
-        $image_name = uniqid('news_', true) . '_' . $safe_name;
-        $target_file = $target_dir . $image_name;
-
-        if (!move_uploaded_file($file['tmp_name'], $target_file)) {
-            return false;
-        }
-
-        return 'img/blog/' . $image_name;
+        return 'img/blog/' . $filename;
     }
 }
 

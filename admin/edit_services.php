@@ -25,26 +25,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     require_csrf();
     $image_path = $service['image']; // Keep old image if not updated
 
-    if (isset($_FILES['image']) && $_FILES['image']['error'] === 0) {
-        $target_dir = "../img/services/";
-        if (!is_dir($target_dir)) mkdir($target_dir, 0777, true);
-
-        $image_name = uniqid() . '_' . basename($_FILES["image"]["name"]);
-        $target_file = $target_dir . $image_name;
-        if (move_uploaded_file($_FILES["image"]["tmp_name"], $target_file)) {
-            $image_path = "img/services/" . $image_name;
+    if (isset($_FILES['image']) && $_FILES['image']['error'] === UPLOAD_ERR_OK) {
+        $filename = mgu_upload_image_file($_FILES['image'], '../img/services/');
+        if ($filename === false) {
+            http_response_code(400);
+            exit('Invalid image upload.');
+        }
+        if ($filename !== '') {
+            $image_path = 'img/services/' . $filename;
         }
     }
 
     $stmt = $pdo->prepare('UPDATE services SET title=?, description=?, image=?, icon=?, link_text=?, link_url=?, display_order=? WHERE id=?');
     $stmt->execute([
-        $_POST['title'], 
-        $_POST['description'], 
-        $image_path, 
-        $_POST['icon'], 
-        $_POST['link_text'], 
-        $_POST['link_url'], 
-        $_POST['display_order'], 
+        $_POST['title'],
+        $_POST['description'],
+        $image_path,
+        $_POST['icon'],
+        $_POST['link_text'],
+        $_POST['link_url'],
+        $_POST['display_order'],
         $id
     ]);
 

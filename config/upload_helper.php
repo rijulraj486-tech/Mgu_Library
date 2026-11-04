@@ -56,3 +56,34 @@ if (!function_exists('mgu_uploaded_file_is_allowed')) {
         return isset($mime_extensions[(string) $finfo->file($file['tmp_name'])]);
     }
 }
+
+if (!function_exists('mgu_upload_image_file')) {
+    /**
+     * Store a real raster image under a random server-side filename. File
+     * extensions supplied by a browser are never trusted.
+     */
+    function mgu_upload_image_file(array $file, string $directory, int $max_bytes = 2097152)
+    {
+        if (($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+            return '';
+        }
+
+        $image_mimes = [
+            'image/jpeg' => 'jpg',
+            'image/png' => 'png',
+            'image/gif' => 'gif',
+            'image/webp' => 'webp',
+        ];
+
+        if (!mgu_uploaded_file_is_allowed($file, $image_mimes, $max_bytes)) {
+            return false;
+        }
+
+        $image_info = @getimagesize((string) $file['tmp_name']);
+        if ($image_info === false || !isset($image_mimes[$image_info['mime'] ?? ''])) {
+            return false;
+        }
+
+        return mgu_upload_file($file, $directory, $image_mimes, $max_bytes);
+    }
+}

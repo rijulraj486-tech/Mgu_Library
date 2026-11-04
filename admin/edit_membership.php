@@ -32,7 +32,8 @@ function upload_file($field, $existing) {
     if (!isset($_FILES[$field]) || $_FILES[$field]['error'] !== 0) {
         return $existing;
     }
-    $upload_dir = __DIR__ . "/../uploads/";
+    $uploads_root = __DIR__ . '/../uploads/';
+    $upload_dir = $uploads_root . 'private/memberships/';
     if (!is_dir($upload_dir)) {
         mkdir($upload_dir, 0750, true);
     }
@@ -42,10 +43,10 @@ function upload_file($field, $existing) {
         : $image_types + ['application/pdf' => 'pdf'];
     $file_name = mgu_upload_file($_FILES[$field], $upload_dir, $allowed_types);
     if ($file_name !== false && $file_name !== '') {
-        if (!empty($existing) && file_exists($upload_dir . $existing)) {
-            unlink($upload_dir . $existing);
+        if (!empty($existing) && file_exists($uploads_root . ltrim($existing, '/\\'))) {
+            unlink($uploads_root . ltrim($existing, '/\\'));
         }
-        return $file_name;
+        return 'private/memberships/' . $file_name;
     }
     return $existing;
 }
@@ -723,7 +724,7 @@ $koha_payload = membership_koha_payload($member);
                         <label>Photo</label>
                         <div class="upload-preview">
                             <?php if (!empty($member['photo'])): ?>
-                                <img src="../uploads/<?php echo htmlspecialchars($member['photo']); ?>" alt="Photo preview">
+                                <img src="../document_download.php?source=membership&amp;id=<?php echo (int) $member['id']; ?>&amp;field=photo" alt="Photo preview">
                             <?php else: ?>
                                 <span class="text-muted">No photo uploaded</span>
                             <?php endif; ?>
@@ -736,7 +737,7 @@ $koha_payload = membership_koha_payload($member);
                         <label>Signature</label>
                         <div class="upload-preview">
                             <?php if (!empty($member['signature'])): ?>
-                                <img src="../uploads/<?php echo htmlspecialchars($member['signature']); ?>" alt="Signature preview">
+                                <img src="../document_download.php?source=membership&amp;id=<?php echo (int) $member['id']; ?>&amp;field=signature" alt="Signature preview">
                             <?php else: ?>
                                 <span class="text-muted">No signature uploaded</span>
                             <?php endif; ?>
@@ -749,7 +750,7 @@ $koha_payload = membership_koha_payload($member);
                         <label>Recommendation (File)</label>
                         <div class="upload-preview">
                             <?php if (!empty($member['recommendation'])): ?>
-                                <a href="../uploads/<?php echo htmlspecialchars($member['recommendation']); ?>" target="_blank" rel="noopener">View Current File</a>
+                                <a href="../document_download.php?source=membership&amp;id=<?php echo (int) $member['id']; ?>&amp;field=recommendation" target="_blank" rel="noopener">View Current File</a>
                             <?php else: ?>
                                 <span class="text-muted">No recommendation file uploaded</span>
                             <?php endif; ?>

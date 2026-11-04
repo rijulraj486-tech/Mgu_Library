@@ -9,28 +9,11 @@ if (!function_exists('upload_system_image')) {
             return ['path' => '', 'error' => 'Please choose an image for the supporting system.'];
         }
 
-        if (($file['error'] ?? UPLOAD_ERR_OK) !== UPLOAD_ERR_OK) {
-            return ['path' => '', 'error' => 'The image upload failed. Please try again.'];
-        }
-
-        $allowed_extensions = ['jpg', 'jpeg', 'png', 'webp'];
-        $extension = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
-        if (!in_array($extension, $allowed_extensions, true)) {
+        $filename = mgu_upload_image_file($file, dirname(__DIR__) . '/img/');
+        if ($filename === false || $filename === '') {
             return ['path' => '', 'error' => 'Please upload a JPG, JPEG, PNG, or WEBP image.'];
         }
-
-        $target_dir = dirname(__DIR__) . '/img/';
-        if (!is_dir($target_dir)) {
-            mkdir($target_dir, 0775, true);
-        }
-
-        $image_name = uniqid('system_', true) . '.' . $extension;
-        $target_file = $target_dir . $image_name;
-        if (!move_uploaded_file($file['tmp_name'], $target_file)) {
-            return ['path' => '', 'error' => 'The image could not be saved.'];
-        }
-
-        return ['path' => 'img/' . $image_name, 'error' => ''];
+        return ['path' => 'img/' . $filename, 'error' => ''];
     }
 }
 

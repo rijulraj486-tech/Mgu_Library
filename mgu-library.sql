@@ -536,14 +536,24 @@ CREATE TABLE `new_arrivals` (
   PRIMARY KEY (`id`),
   KEY `idx_new_arrivals_display` (`is_visible`,`display_order`,`arrival_date`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-INSERT INTO `new_arrivals` (`title`, `author`, `display_order`) VALUES
-('Contemporary Urdu Short Stories from Kolkata', 'Samara Kothari', 1),
-('ME: Destination to Destination', 'Neena Prabhakar', 2),
-('Harness AI''s Creative Power to Drive Innovation', 'miniTech Series', 3),
-('NCERT Compendium: Indian & World Geography', 'Suresh Chandra', 4),
-('The Politics: A Treatise on Government', 'Aristotle', 5),
-('A Journey Through Timeless Heritage of Suriname', 'Dr. Gaurav Gupta', 6),
-('NEET Biology Class XI', 'Princeton', 7);
+INSERT INTO `new_arrivals` (`title`, `author`, `publisher`, `description`, `image_path`, `catalogue_url`, `display_order`) VALUES
+('പുസ്തകങ്ങളെ പ്രണയിക്കുന്നവർക്കും കഥികാനവർക്കും', 'ജെ. പ്രകാശ്', '', 'A Malayalam literary work for readers who love books and stories.', 'img/new-arrivals/67409.jpeg', 'https://mgucat.mgu.ac.in/', 1),
+('ഇന്ത്യൻ റെയിൻബോ: ഒരു പട്ടാളക്കാരിയുടെ ഓർമ്മക്കുറിപ്പുകൾ', 'ലഫ്റ്റനന്റ് കേണൽ ഡോ. സോണിയ ചെറിയാൻ', 'Mathrubhumi Books', 'A retired Indian Army officer recalls her experiences of service, travel and life in the forces.', 'img/new-arrivals/67412.jpg', 'https://mgucat.mgu.ac.in/', 2),
+('General Studies 2026: Paper 2', '', 'McGraw Hill', 'CSAT preparation for Civil Services and State Services examinations, covering comprehension, reasoning, data interpretation and more.', 'img/new-arrivals/67508.jpg', 'https://mgucat.mgu.ac.in/', 3),
+('Gods, Guns and Missionaries: The Making of the Modern Hindu Identity', 'Manu S. Pillai', '', 'An exploration of the forces that shaped modern Hindu identity.', 'img/new-arrivals/67510.jpg', 'https://mgucat.mgu.ac.in/', 4),
+('The Golden Road: How Ancient India Transformed the World', 'William Dalrymple', 'Bloomsbury', 'A history of ancient India’s influence on the wider world through ideas, trade and culture.', 'img/new-arrivals/67542.jpeg', 'https://mgucat.mgu.ac.in/', 5),
+('Trust', 'Hernan Diaz', '', 'A Booker Prize-winning novel that examines wealth, power, truth and competing versions of a story.', 'img/new-arrivals/67549.jpeg', 'https://mgucat.mgu.ac.in/', 6),
+('Artificial Intelligence in Forensic Science', 'Kavita Saini; Swaroop S. S.; Mahipal Singh Sanchika; Naveen Kumar (eds.)', 'CRC Press', 'An introduction to emerging artificial-intelligence applications in crime and criminal investigation systems.', 'img/new-arrivals/67553.jpg', 'https://mgucat.mgu.ac.in/', 7),
+('Game-Based Approaches in Physical Education: International Applications', 'Cláudio Farias; Shane Pill; Linda Griffin (eds.)', 'Routledge', 'International perspectives on using games as a teaching and learning approach in physical education.', 'img/new-arrivals/67613.jpg', 'https://mgucat.mgu.ac.in/', 8),
+('അനന്തപുരിയും ഏടുപുറങ്ങളും', 'ഡോ. എം. കെ. ജോർജുകുട്ടി', '', 'A Malayalam study of places, heritage and cultural memory.', 'img/new-arrivals/67620.jpg', 'https://mgucat.mgu.ac.in/', 9),
+('Developing an Outstanding Curriculum', 'Jayne Bartlett; Emma Housden', 'David Fulton Books', 'Practical guidance for designing a coherent, engaging and effective curriculum.', 'img/new-arrivals/67701.jpeg', 'https://mgucat.mgu.ac.in/', 10),
+('Case Study Research in the Digital Age', 'John R. Gallagher', 'Routledge', 'A guide to carrying out case-study research in digitally connected contexts.', 'img/new-arrivals/67703.jpg', 'https://mgucat.mgu.ac.in/', 11),
+('Ecosocial Work in Community Practice: Embracing Ecosocial Worldviews and Promoting Sustainability', 'Komalsingh Rambaree; Meredith C. E. Powers; Richard J. Smith (eds.)', 'Routledge', 'Community-practice perspectives that connect social work, ecological thinking and sustainability.', 'img/new-arrivals/67709.jpg', 'https://mgucat.mgu.ac.in/', 12),
+('Essentials of Geomorphology', 'Randall Schaeztl; Richard Marston', '', 'An introduction to landforms and the physical processes that shape Earth’s surface.', 'img/new-arrivals/67734.jpeg', 'https://mgucat.mgu.ac.in/', 13),
+('Emotional AI and Human-AI Interactions in Social Networking', 'Muskan Garg; Deepika Koundal (eds.)', 'Academic Press', 'An examination of emotional artificial intelligence and human-AI interaction in social-networking environments.', 'img/new-arrivals/67746.jpeg', 'https://mgucat.mgu.ac.in/', 14),
+('Carbon-Based Nanomaterials: Synthesis, Agricultural, Biomedical, and Environmental Interventions', 'Archana (Joshi) Bachheti; Rakkan Kumar Bachheti; Azamal Husen (eds.)', 'Springer', 'Research on carbon-based nanomaterials and their agricultural, biomedical and environmental applications.', 'img/new-arrivals/67756.jpeg', 'https://mgucat.mgu.ac.in/', 15),
+('Digital Constitutionalism: The Role of Internet Bills of Rights', 'Edoardo Celeste', '', 'An analysis of internet bills of rights and their role in protecting rights in the digital sphere.', 'img/new-arrivals/67782.jpg', 'https://mgucat.mgu.ac.in/', 16),
+('Dyslexia in Higher Education: Anxiety and Coping Skills', 'Amanda T. Abbott-Jones', '', 'A guide to understanding dyslexia in higher education, with attention to anxiety and coping skills.', 'img/new-arrivals/67820.jpeg', 'https://mgucat.mgu.ac.in/', 17);
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
 
 /*!40101 SET SQL_MODE=@OLD_SQL_MODE */;

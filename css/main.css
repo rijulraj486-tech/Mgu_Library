@@ -13428,6 +13428,7 @@ body.page-home .footer-area-v2.site-footer .container {
 .arrival-book:nth-child(5) { transform: translateX(calc(-50% + 102px)) scale(.88); z-index: 3; opacity: .85; }
 .arrival-book:nth-child(6) { transform: translateX(calc(-50% + 205px)) scale(.76); z-index: 2; opacity: .67; }
 .arrival-book:nth-child(7) { transform: translateX(calc(-50% + 310px)) scale(.66); z-index: 1; opacity: .46; }
+.arrival-book:nth-child(n + 8) { opacity: 0; pointer-events: none; }
 .arrival-book.is-active { box-shadow: 0 24px 32px rgba(15, 28, 40, .42); filter: saturate(1.1); }
 .book-flow-stage[data-book-count="1"] .arrival-book:nth-child(1) { transform: translateX(-50%) scale(1.1); z-index: 5; }
 .book-flow-stage[data-book-count="2"] .arrival-book:nth-child(1) { transform: translateX(calc(-50% - 52px)) scale(.9); z-index: 3; opacity: .8; }

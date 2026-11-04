@@ -841,7 +841,7 @@ function membership_notice_message($feedback, $type_label)
                                     <td class="align-middle"><?php echo (int) $member['id']; ?></td>
                                     <td class="align-middle">
                                         <?php if (!empty($member['photo'])): ?>
-                                            <img src="../uploads/<?php echo htmlspecialchars($member['photo']); ?>" alt="Photo" class="member-thumb">
+                                            <img src="../document_download.php?source=membership&amp;id=<?php echo (int) $member['id']; ?>&amp;field=photo" alt="Photo" class="member-thumb">
                                         <?php else: ?>
                                             <span class="text-muted">No photo</span>
                                         <?php endif; ?>
@@ -1295,17 +1295,17 @@ document.addEventListener('DOMContentLoaded', function () {
 
         var photoHtml = '<em>Not provided</em>';
         if (member.photo) {
-            photoHtml = '<img src="../uploads/' + escapeHtml(member.photo) + '" alt="Member photo">';
+            photoHtml = '<img src="../document_download.php?source=membership&amp;id=' + encodeURIComponent(member.id) + '&amp;field=photo" alt="Member photo">';
         }
 
         var signatureHtml = '<em>Not provided</em>';
         if (member.signature) {
-            signatureHtml = '<img src="../uploads/' + escapeHtml(member.signature) + '" alt="Member signature">';
+            signatureHtml = '<img src="../document_download.php?source=membership&amp;id=' + encodeURIComponent(member.id) + '&amp;field=signature" alt="Member signature">';
         }
 
         var recommendationHtml = '<em>Not provided</em>';
         if (member.recommendation) {
-            recommendationHtml = '<a href="../uploads/' + escapeHtml(member.recommendation) + '" target="_blank" rel="noopener">View uploaded file</a>';
+            recommendationHtml = '<a href="../document_download.php?source=membership&amp;id=' + encodeURIComponent(member.id) + '&amp;field=recommendation" target="_blank" rel="noopener">View uploaded file</a>';
         }
 
         memberDetailModalTitle.textContent = (member.name || 'Member') + ' - Details';

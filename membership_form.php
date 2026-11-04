@@ -367,7 +367,7 @@ if($_SERVER["REQUEST_METHOD"]=="POST"){
         }
 
         if ($nameErr=="" && $dobErr=="" && $categoryErr=="" && $genderErr=="" && $courseErr=="" && $departmentErr=="" && $phoneErr=="" && $emailErr=="" && $addressErr=="" && $guardianPhoneErr=="" && $transactionErr=="" && $photoErr=="" && $signatureErr=="" && $documentErr=="" && $declarationErr=="" && $formValidationErr=="" && $duplicateErr=="") {
-            $uploadDir = __DIR__ . "/uploads/";
+            $uploadDir = __DIR__ . '/uploads/private/memberships/';
             if (!is_dir($uploadDir)) {
                 mkdir($uploadDir, 0750, true);
             }
@@ -383,14 +383,23 @@ if($_SERVER["REQUEST_METHOD"]=="POST"){
 
             if (isset($_FILES['photo']) && $_FILES['photo']['error'] == 0) {
                 $photoName = mgu_upload_file($_FILES['photo'], $uploadDir, $imageTypes);
+                if ($photoName !== false && $photoName !== '') {
+                    $photoName = 'private/memberships/' . $photoName;
+                }
             }
 
             if (isset($_FILES['signature']) && $_FILES['signature']['error'] == 0) {
                 $signatureName = mgu_upload_file($_FILES['signature'], $uploadDir, $imageTypes);
+                if ($signatureName !== false && $signatureName !== '') {
+                    $signatureName = 'private/memberships/' . $signatureName;
+                }
             }
 
             if (!empty($_FILES['recommendation']['name']) && $_FILES['recommendation']['error'] == 0) {
                 $recommendationName = mgu_upload_file($_FILES['recommendation'], $uploadDir, $documentTypes);
+                if ($recommendationName !== false && $recommendationName !== '') {
+                    $recommendationName = 'private/memberships/' . $recommendationName;
+                }
             }
             $fileMap = [
                 'payment_receipt' => 'paymentReceiptName',
@@ -404,6 +413,9 @@ if($_SERVER["REQUEST_METHOD"]=="POST"){
             foreach ($fileMap as $field => $variable) {
                 if (!empty($_FILES[$field]['name']) && $_FILES[$field]['error'] === 0) {
                     ${$variable} = mgu_upload_file($_FILES[$field], $uploadDir, $documentTypes);
+                    if (${$variable} !== false && ${$variable} !== '') {
+                        ${$variable} = 'private/memberships/' . ${$variable};
+                    }
                 }
             }
 

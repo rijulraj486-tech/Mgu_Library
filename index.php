@@ -1,6 +1,7 @@
 <?php
 // index.php
 $body_class = 'page-home';
+require_once __DIR__ . '/config/security.php';
 include 'header.php';
 require_once __DIR__ . '/config/new_arrivals_module.php';
 
@@ -21,7 +22,7 @@ $systems = $pdo->query('SELECT * FROM systems WHERE show_on_homepage = 1 ORDER B
 $timings = $pdo->query('SELECT * FROM library_hours ORDER BY display_order ASC')->fetchAll(PDO::FETCH_ASSOC);
 try {
     ensure_new_arrivals_table($pdo);
-    $new_arrivals = $pdo->query('SELECT * FROM new_arrivals WHERE is_visible = 1 ORDER BY display_order ASC, arrival_date DESC, id DESC LIMIT 7')->fetchAll(PDO::FETCH_ASSOC);
+    $new_arrivals = $pdo->query('SELECT * FROM new_arrivals WHERE is_visible = 1 ORDER BY display_order ASC, arrival_date DESC, id DESC')->fetchAll(PDO::FETCH_ASSOC);
 } catch (PDOException $e) {
     $new_arrivals = [];
 }
@@ -727,6 +728,7 @@ usort($activity_feed, function($a, $b) {
                 <h3>Send Us a Message</h3>
 
                 <form action="submit_librarian_message.php" method="post">
+	                <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(mgu_form_csrf_token(), ENT_QUOTES, 'UTF-8'); ?>">
                     <div class="form-group">
                         <input
                             type="text"

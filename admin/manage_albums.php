@@ -11,24 +11,17 @@ function gallery_upload_images($field_name)
         return $uploaded_files;
     }
 
-    $target_dir = "../img/gallery/";
-
-    if (!is_dir($target_dir)) {
-        mkdir($target_dir, 0777, true);
-    }
-
     foreach ($_FILES[$field_name]['tmp_name'] as $key => $tmp_name) {
-
-        if ($_FILES[$field_name]['error'][$key] !== UPLOAD_ERR_OK) {
-            continue;
-        }
-
-        $file_name = uniqid() . '_' . basename($_FILES[$field_name]['name'][$key]);
-
-        $target_file = $target_dir . $file_name;
-
-        if (move_uploaded_file($tmp_name, $target_file)) {
-            $uploaded_files[] = "img/gallery/" . $file_name;
+        $file = [
+            'name' => $_FILES[$field_name]['name'][$key] ?? '',
+            'type' => $_FILES[$field_name]['type'][$key] ?? '',
+            'tmp_name' => $tmp_name,
+            'error' => $_FILES[$field_name]['error'][$key] ?? UPLOAD_ERR_NO_FILE,
+            'size' => $_FILES[$field_name]['size'][$key] ?? 0,
+        ];
+        $filename = mgu_upload_image_file($file, '../img/gallery/');
+        if ($filename !== false && $filename !== '') {
+            $uploaded_files[] = 'img/gallery/' . $filename;
         }
     }
 
@@ -41,21 +34,8 @@ function gallery_upload_single_image($field_name)
         return '';
     }
 
-    $target_dir = "../img/gallery/";
-
-    if (!is_dir($target_dir)) {
-        mkdir($target_dir, 0777, true);
-    }
-
-    $file_name = uniqid() . '_' . basename($_FILES[$field_name]['name']);
-
-    $target_file = $target_dir . $file_name;
-
-    if (move_uploaded_file($_FILES[$field_name]['tmp_name'], $target_file)) {
-        return "img/gallery/" . $file_name;
-    }
-
-    return '';
+    $filename = mgu_upload_image_file($_FILES[$field_name], '../img/gallery/');
+    return $filename !== false && $filename !== '' ? 'img/gallery/' . $filename : '';
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {

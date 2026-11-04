@@ -1,1 +1,14 @@
-Options -Indexes
+Options -Indexes -MultiViews
+
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+    Header always set Permissions-Policy "camera=(), geolocation=(), microphone=()"
+</IfModule>
+
+# Database exports, dependency metadata, local environment files, and
+# developer-only scripts must never be downloadable from the public site.
+<FilesMatch "(?i)^(?:\.env(?:\..*)?|composer\.(?:json|lock)|.*\.sql|test(?:_.*)?\.php|hash_password\.php)$">
+    Require all denied
+</FilesMatch>

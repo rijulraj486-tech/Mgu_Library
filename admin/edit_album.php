@@ -30,18 +30,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     // Handle cover image upload
     if (isset($_FILES['cover_image']) && $_FILES['cover_image']['error'] === 0) {
-        $target_dir = "../img/gallery/";
-        if (!is_dir($target_dir)) { mkdir($target_dir, 0777, true); }
-
-        // Delete old image if exists
-        if (!empty($album['cover_image']) && file_exists("../" . $album['cover_image'])) {
-            unlink("../" . $album['cover_image']);
-        }
-
-        $image_name = uniqid() . '_' . basename($_FILES["cover_image"]["name"]);
-        $target_file = $target_dir . $image_name;
-        if (move_uploaded_file($_FILES["cover_image"]["tmp_name"], $target_file)) {
-            $cover_image = "img/gallery/" . $image_name;
+        $filename = mgu_upload_image_file($_FILES['cover_image'], '../img/gallery/');
+        if ($filename !== false && $filename !== '') {
+            if (!empty($album['cover_image']) && file_exists("../" . $album['cover_image'])) {
+                unlink("../" . $album['cover_image']);
+            }
+            $cover_image = 'img/gallery/' . $filename;
         }
     }
 

@@ -46,7 +46,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     
     if (isset($_POST['update_page']) || isset($_POST['create_page'])) {
         $title = trim($_POST['title'] ?? '');
-        $content = trim($_POST['content'] ?? '');
+        $content = mgu_sanitize_rich_html(trim((string) ($_POST['content'] ?? '')));
         $menu_location = trim($_POST['menu_location'] ?? '');
         $menu_order = (int)($_POST['menu_order'] ?? 0);
         

@@ -33,19 +33,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     // Handle new image upload
     if (isset($_FILES['image']) && $_FILES['image']['error'] === 0) {
-        $target_dir = "../img/gallery/";
-        if (!is_dir($target_dir)) { mkdir($target_dir, 0777, true); }
-
-        // Delete old image if exists
-        if (!empty($image['image_path']) && file_exists("../" . $image['image_path'])) {
-            unlink("../" . $image['image_path']);
-        }
-
-        $image_name = uniqid() . '_' . basename($_FILES["image"]["name"]);
-        $target_file = $target_dir . $image_name;
-
-        if (move_uploaded_file($_FILES["image"]["tmp_name"], $target_file)) {
-            $image_path = "img/gallery/" . $image_name;
+        $filename = mgu_upload_image_file($_FILES['image'], '../img/gallery/');
+        if ($filename !== false && $filename !== '') {
+            if (!empty($image['image_path']) && file_exists("../" . $image['image_path'])) {
+                unlink("../" . $image['image_path']);
+            }
+            $image_path = 'img/gallery/' . $filename;
         }
     }
 
