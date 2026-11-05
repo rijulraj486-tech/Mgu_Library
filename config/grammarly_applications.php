@@ -2,6 +2,11 @@
 
 function ensure_grammarly_applications_table(PDO $pdo): void
 {
+    $table_exists = $pdo->query("SHOW TABLES LIKE 'grammarly_applications'")->fetchColumn();
+    if ($table_exists !== false) {
+        return;
+    }
+
     $pdo->exec(
         "CREATE TABLE IF NOT EXISTS grammarly_applications (
             id INT(11) NOT NULL AUTO_INCREMENT,

@@ -17,18 +17,37 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $id = (int) ($_POST['id'] ?? 0);
         $department = trim($_POST['department'] ?? '');
         $description = trim($_POST['description'] ?? '');
-        $staff_name = trim($_POST['staff_name'] ?? '');
-        $designation = trim($_POST['designation'] ?? '');
         $display_order = (int) ($_POST['display_order'] ?? 0);
         $is_active = isset($_POST['is_active']) ? 1 : 0;
 
-        if ($department === '' || $staff_name === '' || $designation === '') {
+        $staff_names = is_array($_POST['staff_name'] ?? null)
+            ? array_map('trim', $_POST['staff_name'])
+            : [trim($_POST['staff_name'] ?? '')];
+        $designations = is_array($_POST['designation'] ?? null)
+            ? array_map('trim', $_POST['designation'])
+            : [trim($_POST['designation'] ?? '')];
+
+        $staff_entries = [];
+        foreach ($staff_names as $index => $staff_name) {
+            $designation = $designations[$index] ?? '';
+            if ($staff_name === '' && $designation === '') {
+                continue;
+            }
+            if ($staff_name === '' || $designation === '') {
+                admin_redirect('manage_department_library.php?error=missing');
+            }
+            $staff_entries[] = ['name' => $staff_name, 'designation' => $designation, 'index' => $index];
+        }
+
+        if ($department === '' || empty($staff_entries)) {
             admin_redirect('manage_department_library.php?error=missing');
         }
 
         if ($description === '') {
             $description = department_library_default_description($department);
         }
+        $staff_name = $staff_entries[0]['name'];
+        $designation = $staff_entries[0]['designation'];
 
         if ($id > 0) {
             $stmt = $pdo->prepare('SELECT library_image, librarian_image, image FROM department_library WHERE id = ? LIMIT 1');
@@ -43,16 +62,61 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 WHERE id = ?
             ');
             $stmt->execute([$department, $description, $staff_name, $designation, $library_image, $librarian_image, $librarian_image, $display_order, $is_active, $id]);
+
+            $additional_names = is_array($_POST['additional_staff_name'] ?? null)
+                ? array_map('trim', $_POST['additional_staff_name'])
+                : [];
+            $additional_designations = is_array($_POST['additional_designation'] ?? null)
+                ? array_map('trim', $_POST['additional_designation'])
+                : [];
+            $insert = $pdo->prepare('
+                INSERT INTO department_library (department, description, staff_name, designation, library_image, librarian_image, image, display_order, is_active)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ');
+            foreach ($additional_names as $index => $additional_name) {
+                $additional_designation = $additional_designations[$index] ?? '';
+                if ($additional_name === '' && $additional_designation === '') {
+                    continue;
+                }
+                if ($additional_name === '' || $additional_designation === '') {
+                    admin_redirect('manage_department_library.php?action=edit&id=' . $id . '&error=missing');
+                }
+                $staff_file = null;
+                if (isset($_FILES['additional_librarian_image']['name'][$index])) {
+                    $staff_file = [
+                        'name' => $_FILES['additional_librarian_image']['name'][$index],
+                        'type' => $_FILES['additional_librarian_image']['type'][$index],
+                        'tmp_name' => $_FILES['additional_librarian_image']['tmp_name'][$index],
+                        'error' => $_FILES['additional_librarian_image']['error'][$index],
+                        'size' => $_FILES['additional_librarian_image']['size'][$index],
+                    ];
+                }
+                $additional_image = department_library_upload_image($staff_file, null);
+                $insert->execute([$department, $description, $additional_name, $additional_designation, $library_image, $additional_image, $additional_image, $display_order + $index + 1, $is_active]);
+            }
             admin_redirect('manage_department_library.php?status=updated');
         }
 
         $library_image = department_library_upload_image($_FILES['library_image'] ?? null, null);
-        $librarian_image = department_library_upload_image($_FILES['librarian_image'] ?? null, null);
         $stmt = $pdo->prepare('
             INSERT INTO department_library (department, description, staff_name, designation, library_image, librarian_image, image, display_order, is_active)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
         ');
-        $stmt->execute([$department, $description, $staff_name, $designation, $library_image, $librarian_image, $librarian_image, $display_order, $is_active]);
+        foreach ($staff_entries as $entry) {
+            $index = $entry['index'];
+            $staff_file = null;
+            if (isset($_FILES['librarian_image']['name'][$index])) {
+                $staff_file = [
+                    'name' => $_FILES['librarian_image']['name'][$index],
+                    'type' => $_FILES['librarian_image']['type'][$index],
+                    'tmp_name' => $_FILES['librarian_image']['tmp_name'][$index],
+                    'error' => $_FILES['librarian_image']['error'][$index],
+                    'size' => $_FILES['librarian_image']['size'][$index],
+                ];
+            }
+            $librarian_image = department_library_upload_image($staff_file, null);
+            $stmt->execute([$department, $description, $entry['name'], $entry['designation'], $library_image, $librarian_image, $librarian_image, $display_order, $is_active]);
+        }
         admin_redirect('manage_department_library.php?status=added');
     }
 
@@ -150,30 +214,88 @@ $librarian_preview = !empty($librarian_preview_path) ? '../' . $librarian_previe
                     <small class="form-text text-muted">Photo of the department library room, shelves, or reading area.</small>
                     <img id="library-image-preview" src="<?php echo htmlspecialchars($library_preview); ?>" alt="Department library preview" style="width: 220px; height: 140px; object-fit: cover; border: 1px solid #dee2e6; border-radius: 6px; background: #f8f9fa; margin-top: 10px;">
                 </div>
+                <?php if ($edit_item): ?>
                 <div class="form-group col-lg-6">
                     <label>Department Librarian Image</label>
                     <input type="file" name="librarian_image" id="librarian-image-input" class="form-control-file" accept="image/*">
                     <small class="form-text text-muted">Photo of the staff member or librarian in charge.</small>
                     <img id="librarian-image-preview" src="<?php echo htmlspecialchars($librarian_preview); ?>" alt="Librarian preview" style="width: 120px; height: 140px; object-fit: cover; border: 1px solid #dee2e6; border-radius: 6px; background: #f8f9fa; margin-top: 10px;">
                 </div>
+                <?php endif; ?>
             </div>
 
-            <div class="form-row">
-                <div class="form-group col-lg-4">
-                    <label>Staff / Librarian Name</label>
-                    <input type="text" name="staff_name" class="form-control" value="<?php echo htmlspecialchars($form_item['staff_name']); ?>" required>
-                </div>
-                <div class="form-group col-lg-5">
-                    <label>Designation</label>
-                    <input type="text" name="designation" class="form-control" value="<?php echo htmlspecialchars($form_item['designation']); ?>" required>
-                </div>
-                <div class="form-group col-lg-3 d-flex align-items-end justify-content-lg-end">
-                    <?php if ($edit_item): ?>
+            <?php if ($edit_item): ?>
+                <div class="form-row">
+                    <div class="form-group col-lg-4">
+                        <label>Staff / Librarian Name</label>
+                        <input type="text" name="staff_name" class="form-control" value="<?php echo htmlspecialchars($form_item['staff_name']); ?>" required>
+                    </div>
+                    <div class="form-group col-lg-5">
+                        <label>Designation</label>
+                        <input type="text" name="designation" class="form-control" value="<?php echo htmlspecialchars($form_item['designation']); ?>" required>
+                    </div>
+                    <div class="form-group col-lg-3 d-flex align-items-end justify-content-lg-end">
                         <a href="manage_department_library.php" class="btn btn-secondary mr-2">Cancel</a>
-                    <?php endif; ?>
+                        <button type="submit" name="save_item" class="btn btn-success"><i class="fas fa-save"></i> Save</button>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Add More Staff to This Department</label>
+                    <small class="form-text text-muted mb-2">The current staff member will be updated above. Add additional staff members below without replacing the existing record.</small>
+                    <div id="additional-staff-entries">
+                        <div class="additional-staff-entry border rounded p-3 mb-2">
+                            <div class="form-row align-items-end">
+                                <div class="form-group col-md-4 mb-md-0">
+                                    <label>Name</label>
+                                    <input type="text" name="additional_staff_name[]" class="form-control">
+                                </div>
+                                <div class="form-group col-md-4 mb-md-0">
+                                    <label>Designation</label>
+                                    <input type="text" name="additional_designation[]" class="form-control">
+                                </div>
+                                <div class="form-group col-md-3 mb-md-0">
+                                    <label>Staff Image</label>
+                                    <input type="file" name="additional_librarian_image[]" class="form-control-file" accept="image/*">
+                                </div>
+                                <div class="form-group col-md-1 mb-md-0">
+                                    <button type="button" class="btn btn-outline-danger remove-additional-staff" title="Remove staff member"><i class="fas fa-times"></i></button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <button type="button" id="add-additional-staff" class="btn btn-outline-primary btn-sm"><i class="fas fa-plus"></i> Add another staff member</button>
+                </div>
+            <?php else: ?>
+                <div class="form-group">
+                    <label>Staff / Librarian Details</label>
+                    <small class="form-text text-muted mb-2">Add one or more staff members for this department. Each member can have a separate image.</small>
+                    <div id="staff-entries">
+                        <div class="staff-entry border rounded p-3 mb-2">
+                            <div class="form-row align-items-end">
+                                <div class="form-group col-md-4 mb-md-0">
+                                    <label>Name</label>
+                                    <input type="text" name="staff_name[]" class="form-control" required>
+                                </div>
+                                <div class="form-group col-md-4 mb-md-0">
+                                    <label>Designation</label>
+                                    <input type="text" name="designation[]" class="form-control" required>
+                                </div>
+                                <div class="form-group col-md-3 mb-md-0">
+                                    <label>Staff Image</label>
+                                    <input type="file" name="librarian_image[]" class="form-control-file" accept="image/*">
+                                </div>
+                                <div class="form-group col-md-1 mb-md-0">
+                                    <button type="button" class="btn btn-outline-danger remove-staff" title="Remove staff member"><i class="fas fa-times"></i></button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <button type="button" id="add-staff" class="btn btn-outline-primary btn-sm"><i class="fas fa-plus"></i> Add another staff member</button>
+                </div>
+                <div class="form-group text-right">
                     <button type="submit" name="save_item" class="btn btn-success"><i class="fas fa-save"></i> Save</button>
                 </div>
-            </div>
+            <?php endif; ?>
         </form>
     </div>
 </div>
@@ -258,8 +380,37 @@ document.addEventListener('DOMContentLoaded', function () {
 
     wirePreview('library-image-input', 'library-image-preview');
     wirePreview('librarian-image-input', 'librarian-image-preview');
+
+    function wireStaffRepeater(entriesId, buttonId, entrySelector, removeSelector) {
+        var entries = document.getElementById(entriesId);
+        var addButton = document.getElementById(buttonId);
+        if (!entries || !addButton) {
+            return;
+        }
+        addButton.addEventListener('click', function () {
+            var entry = entries.querySelector(entrySelector);
+            var clone = entry.cloneNode(true);
+            clone.querySelectorAll('input').forEach(function (input) {
+                input.value = '';
+            });
+            entries.appendChild(clone);
+        });
+
+        entries.addEventListener('click', function (event) {
+            var removeButton = event.target.closest(removeSelector);
+            if (!removeButton) {
+                return;
+            }
+            var entry = removeButton.closest(entrySelector);
+            if (entries.querySelectorAll(entrySelector).length > 1) {
+                entry.remove();
+            }
+        });
+    }
+
+    wireStaffRepeater('staff-entries', 'add-staff', '.staff-entry', '.remove-staff');
+    wireStaffRepeater('additional-staff-entries', 'add-additional-staff', '.additional-staff-entry', '.remove-additional-staff');
 });
 </script>
 
 <?php include 'partials/footer.php'; ?>
-

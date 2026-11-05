@@ -4,7 +4,13 @@ require_once __DIR__ . '/partials/header.php';
 require_once __DIR__ . '/../config/quillbot_applications.php';
 require_once __DIR__ . '/../config/mail_helper.php';
 
-ensure_quillbot_applications_table($pdo);
+$schema_error = '';
+try {
+    ensure_quillbot_applications_table($pdo);
+} catch (PDOException $exception) {
+    $schema_error = 'The QuillBot applications table is not available. Ask the database administrator to run the application schema migration.';
+    error_log('QuillBot admin schema check failed: ' . $exception->getMessage());
+}
 
 function quillbot_status_email(array $application, string $status): bool
 {
@@ -52,10 +58,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$applications = $pdo->query('SELECT * FROM quillbot_applications ORDER BY created_at DESC, id DESC')->fetchAll(PDO::FETCH_ASSOC);
+$applications = [];
+if ($schema_error === '') {
+    try {
+        $applications = $pdo->query('SELECT * FROM quillbot_applications ORDER BY created_at DESC, id DESC')->fetchAll(PDO::FETCH_ASSOC);
+    } catch (PDOException $exception) {
+        $schema_error = 'The QuillBot applications table is not available. Ask the database administrator to run the application schema migration.';
+        error_log('QuillBot admin query failed: ' . $exception->getMessage());
+    }
+}
 ?>
 <h1 class="mt-4">QuillBot Applications</h1>
 <p class="text-muted">Review applications and notify applicants of the final decision.</p>
+<?php if ($schema_error !== ''): ?><div class="alert alert-warning"><?php echo htmlspecialchars($schema_error); ?></div><?php endif; ?>
 
 <?php if (isset($_GET['status'])): ?>
     <div class="alert alert-<?php echo ($_GET['status'] ?? '') === 'deleted' ? 'success' : 'info'; ?>">

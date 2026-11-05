@@ -6,8 +6,16 @@ require_once '../config/grammarly_applications.php';
 require_once '../config/staff_module.php';
 require_once '../config/new_arrivals_module.php';
 
-ensure_grammarly_applications_table($pdo);
-ensure_new_arrivals_table($pdo);
+try {
+    ensure_grammarly_applications_table($pdo);
+} catch (PDOException $exception) {
+    error_log('Grammarly application schema check failed: ' . $exception->getMessage());
+}
+try {
+    ensure_new_arrivals_table($pdo);
+} catch (PDOException $exception) {
+    error_log('New arrivals schema check failed: ' . $exception->getMessage());
+}
 
 $page_count = (int) $pdo->query('SELECT COUNT(*) FROM pages')->fetchColumn();
 $event_count = (int) $pdo->query('SELECT COUNT(*) FROM calendar_events')->fetchColumn();

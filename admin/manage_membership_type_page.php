@@ -1,5 +1,7 @@
 <?php
 
+require_once __DIR__ . '/membership_admin_helper.php';
+
 if (!isset($membership_type_filter)) {
     $membership_type_filter = '';
 }

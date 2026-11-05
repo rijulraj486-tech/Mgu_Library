@@ -25,10 +25,10 @@ if (empty($_FILES['upload']) || !is_array($_FILES['upload'])) {
 }
 
 $upload_dir = dirname(__DIR__) . '/uploads/page-content';
-$basename = mgu_upload_image_file($_FILES['upload'], $upload_dir, 5 * 1024 * 1024);
+$basename = mgu_upload_image_file($_FILES['upload'], $upload_dir);
 if ($basename === false || $basename === '') {
     http_response_code(400);
-    echo json_encode(['uploaded' => 0, 'error' => ['message' => 'Use a valid JPG, PNG, GIF, or WEBP image up to 5 MB.']]);
+    echo json_encode(['uploaded' => 0, 'error' => ['message' => 'Use a valid JPG, PNG, GIF, or WEBP image up to 500 KB.']]);
     exit;
 }
 

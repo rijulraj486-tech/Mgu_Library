@@ -1,9 +1,14 @@
 <?php
-include 'header.php';
+$body_class = 'page-quillbot page-quillbot-form';
+require_once 'header.php';
 require_once __DIR__ . '/config/security.php';
 require_once __DIR__ . '/config/quillbot_applications.php';
 
-ensure_quillbot_applications_table($pdo);
+try {
+    ensure_quillbot_applications_table($pdo);
+} catch (PDOException $exception) {
+    error_log('QuillBot application schema check failed: ' . $exception->getMessage());
+}
 
 $success = false;
 $errors=[];
@@ -116,6 +121,25 @@ cursor:pointer;
 @media(max-width:768px){.form-grid{grid-template-columns:1fr;}}
 </style>
 
+<section class="banner-area relative" id="home">
+    <div class="overlay overlay-bg"></div>
+    <div class="container">
+        <div class="row d-flex align-items-center justify-content-center">
+            <div class="about-content col-lg-12">
+                <h1 class="text-white">QuillBot Premium Form</h1>
+                <p class="text-white link-nav">
+                    <a href="index.php">Home</a>
+                    <span class="lnr lnr-arrow-right"></span>
+                    <a href="quillbot_premium.php">QuillBot Premium</a>
+                    <span class="lnr lnr-arrow-right"></span>
+                    <a href="quillbot_form.php">Application Form</a>
+                </p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section style="padding: 40px 15px 60px;">
 <div class="form-card">
 
 <div style="text-align:center;margin-bottom:20px;">
@@ -198,6 +222,7 @@ echo "<option value='".htmlspecialchars($d)."'>".htmlspecialchars($d)."</option>
 
 </form>
 </div>
+</section>
 
 <script>
 

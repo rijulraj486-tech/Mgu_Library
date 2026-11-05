@@ -8,14 +8,17 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 require_once 'config/database.php';
 require_once __DIR__ . '/config/library_hours.php';
+mgu_library_hours_ensure_display_columns($pdo);
 
 $library_hours_rows = [];
 $library_hours_summary = 'Mon-Fri: 8:30 AM - 12:00 AM | Sat: 10:00 AM - 5:00 PM';
 $library_hours_status = ['day_label' => date('l'), 'timing_label' => 'Not available', 'is_open' => false, 'status_label' => 'Closed now', 'closes_at' => null];
 
 try {
-	$library_hours_rows = $pdo->query('SELECT day_range, timing FROM library_hours ORDER BY display_order ASC, id ASC')->fetchAll(PDO::FETCH_ASSOC);
-	$library_hours_status = mgu_library_current_status($library_hours_rows);
+	$all_library_hours_rows = $pdo->query('SELECT * FROM library_hours ORDER BY display_order ASC, id ASC')->fetchAll(PDO::FETCH_ASSOC);
+	$library_hours_banner_rows = mgu_library_hours_for_surface($all_library_hours_rows, 'banner');
+	$library_hours_rows = mgu_library_hours_for_surface($all_library_hours_rows, 'contact');
+	$library_hours_status = mgu_library_current_status($library_hours_banner_rows);
 	if (!empty($library_hours_rows)) {
 		$today_full = date('l'); // e.g. Monday
 		$today_num = date('N'); // 1 (Mon) - 7 (Sun)

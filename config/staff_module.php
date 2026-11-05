@@ -308,5 +308,9 @@ if (!function_exists('staff_fetch_document_verifications')) {
 }
 
 mgu_require_session();
-staff_module_ensure_schema($pdo);
+try {
+    staff_module_ensure_schema($pdo);
+} catch (PDOException $exception) {
+    error_log('Staff module schema check failed: ' . $exception->getMessage());
+}
 staff_ensure_csrf();

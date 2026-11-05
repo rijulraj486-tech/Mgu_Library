@@ -3,7 +3,9 @@
 require_once __DIR__ . '/upload_helper.php';
 
 function department_library_ensure_schema(PDO $pdo) {
-    $pdo->exec("
+    $table_exists = $pdo->query("SHOW TABLES LIKE 'department_library'")->fetchColumn();
+    if ($table_exists === false) {
+        $pdo->exec("
         CREATE TABLE IF NOT EXISTS department_library (
             id INT AUTO_INCREMENT PRIMARY KEY,
             department VARCHAR(255) NOT NULL,
@@ -18,7 +20,8 @@ function department_library_ensure_schema(PDO $pdo) {
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
-    ");
+        ");
+    }
 
     foreach ([
         'description TEXT DEFAULT NULL',
@@ -106,7 +109,15 @@ function department_library_official_data() {
 
 function department_library_sync_official_data(PDO $pdo) {
     $version = 'department-library-official-content-2026-10-26';
-    $pdo->exec('CREATE TABLE IF NOT EXISTS site_content_versions (content_key VARCHAR(191) PRIMARY KEY, applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+    $versions_table_exists = $pdo->query("SHOW TABLES LIKE 'site_content_versions'")->fetchColumn();
+    if ($versions_table_exists === false) {
+        try {
+            $pdo->exec('CREATE TABLE site_content_versions (content_key VARCHAR(191) PRIMARY KEY, applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+        } catch (PDOException $exception) {
+            error_log('Department library content versioning unavailable: ' . $exception->getMessage());
+            return;
+        }
+    }
 
     $version_stmt = $pdo->prepare('SELECT content_key FROM site_content_versions WHERE content_key = ?');
     $version_stmt->execute([$version]);
@@ -169,7 +180,7 @@ function department_library_upload_image($file, $current_image = null) {
         return $current_image;
     }
     $target_dir = dirname(__DIR__) . '/uploads/department-library/';
-    $filename = mgu_upload_image_file($file, $target_dir, 2 * 1024 * 1024);
+    $filename = mgu_upload_image_file($file, $target_dir);
     if ($filename === false || $filename === '') {
         return $current_image;
     }

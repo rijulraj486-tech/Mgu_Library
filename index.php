@@ -4,6 +4,8 @@ $body_class = 'page-home';
 require_once __DIR__ . '/config/security.php';
 include 'header.php';
 require_once __DIR__ . '/config/new_arrivals_module.php';
+require_once __DIR__ . '/config/library_hours.php';
+mgu_library_hours_ensure_display_columns($pdo);
 
 // Fetch all the dynamic content needed for the homepage
 try {
@@ -20,6 +22,8 @@ $services = $pdo->query('SELECT * FROM services ORDER BY display_order ASC LIMIT
 $systems = $pdo->query('SELECT * FROM systems WHERE show_on_homepage = 1 ORDER BY display_order ASC, id ASC LIMIT 4')->fetchAll(PDO::FETCH_ASSOC);
 // Fetch library timings
 $timings = $pdo->query('SELECT * FROM library_hours ORDER BY display_order ASC')->fetchAll(PDO::FETCH_ASSOC);
+$banner_timings = mgu_library_hours_for_surface($timings, 'banner');
+$hours_timings = mgu_library_hours_for_surface($timings, 'hours');
 try {
     ensure_new_arrivals_table($pdo);
     $new_arrivals = $pdo->query('SELECT * FROM new_arrivals WHERE is_visible = 1 ORDER BY display_order ASC, arrival_date DESC, id DESC')->fetchAll(PDO::FETCH_ASSOC);
@@ -614,6 +618,7 @@ usort($activity_feed, function($a, $b) {
 .contact-icon-modern {
     width: 45px;
     height: 45px;
+    flex: 0 0 45px;
     background: #fff;
     color: #b87300;
     border-radius: 12px;
@@ -627,7 +632,10 @@ usort($activity_feed, function($a, $b) {
     color: #1d2433;
     font-weight: 600;
     font-size: 15px;
+    line-height: 1.5;
 }
+.contact-item-modern:last-child { align-items: flex-start; }
+.contact-item-modern:last-child .contact-icon-modern { margin-top: 2px; }
 @media (max-width: 991px) {
     .hours-grid-modern { grid-template-columns: 1fr; gap: 30px; }
     .hours-card-modern { padding: 30px; }
@@ -653,7 +661,7 @@ usort($activity_feed, function($a, $b) {
             <div class="hours-grid-modern">
                 <div class="hours-list-modern">
                     <?php if (!empty($timings)): ?>
-                        <?php foreach($timings as $time): ?>
+                        <?php foreach($hours_timings as $time): ?>
                         <div class="hour-row-modern">
                             <div class="hour-day-modern">
                                 <i class="fa fa-calendar-check-o"></i>
@@ -682,8 +690,8 @@ usort($activity_feed, function($a, $b) {
                         <span class="contact-text-modern">library@mgu.ac.in</span>
                     </div>
                     <div class="contact-item-modern">
-                        <div class="contact-icon-modern"><i class="fa fa-map-marker"></i></div>
-                        <span class="contact-text-modern">Mahatma Gandhi University Library</span>
+                        <div class="contact-icon-modern" aria-hidden="true"><i class="fa fa-map-marker"></i></div>
+                        <span class="contact-text-modern">Mahatma Gandhi University Library, Priyadarsini Hills Post, Athirampuzha, Kerala, India 686560</span>
                     </div>
                 </div>
             </div>

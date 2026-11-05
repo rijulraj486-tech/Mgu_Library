@@ -130,16 +130,16 @@ $library_fallback_images = [
             .dept-numbered-title { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 16px; align-items: center; margin-bottom: 18px; }
             .dept-number { width: 58px; height: 58px; border-radius: 8px; background: #1f3763; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 900; box-shadow: inset 0 -4px 0 rgba(255, 255, 255, 0.12); }
             .dept-numbered-title h3 { color: #172033; font-size: 26px; line-height: 1.25; font-weight: 900; margin: 0; }
-            .dept-feature-content p { color: #5c6b7a; font-size: 15px; line-height: 1.75; margin-bottom: 18px; overflow-wrap: break-word; }
+            .dept-feature-content p { color: #5c6b7a; font-size: 15px; line-height: 1.75; margin-bottom: 18px; overflow-wrap: break-word; text-align: justify; }
             .dept-librarian-section { border-top: 1px solid #edf1f6; padding-top: 18px; margin-top: 2px; }
             .dept-librarian-section h4 { color: #1f3763; font-size: 17px; font-weight: 900; margin: 0 0 14px; }
             .dept-librarian-list { display: flex; flex-wrap: wrap; gap: 16px; }
-            .dept-librarian-mini { width: 132px; text-align: center; }
+            .dept-librarian-mini { width: max-content; min-width: 132px; max-width: 100%; text-align: center; }
             .dept-librarian-mini-photo { width: 96px; height: 112px; margin: 0 auto 9px; border-radius: 8px; background: #edf2f7; overflow: hidden; border: 1px solid #dde7f2; }
             .dept-librarian-mini-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
             .dept-librarian-mini-placeholder { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; color: #94a3b8; font-size: 28px; }
-            .dept-librarian-mini strong { display: block; color: #1d2433; font-size: 14px; line-height: 1.25; }
-            .dept-librarian-mini span { display: block; color: #687789; font-size: 12px; line-height: 1.35; margin-top: 3px; }
+            .dept-librarian-mini strong { display: block; color: #1d2433; font-size: 14px; line-height: 1.25; white-space: nowrap; }
+            .dept-librarian-mini span { display: block; color: #687789; font-size: 12px; line-height: 1.35; margin-top: 3px; white-space: nowrap; }
             .dept-visual { position: relative; height: 340px; min-height: 340px; border-radius: 8px; overflow: hidden; background: #e9eff7; }
             .dept-visual img { width: 100%; height: 340px; min-height: 340px; object-fit: cover; display: block; transition: transform .25s ease; }
             .dept-feature:hover .dept-visual img { transform: scale(1.03); }
@@ -161,7 +161,7 @@ $library_fallback_images = [
                 .dept-numbered-title h3 { font-size: 22px; }
                 .dept-visual, .dept-image-placeholder { height: 250px; min-height: 250px; }
                 .dept-visual img, .dept-visual-gallery, .dept-visual-gallery img { height: 250px; min-height: 250px; }
-                .dept-librarian-mini { width: 118px; }
+                .dept-librarian-mini { min-width: 118px; }
             }
         </style>
 

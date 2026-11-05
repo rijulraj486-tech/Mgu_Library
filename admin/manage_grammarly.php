@@ -4,7 +4,13 @@ include 'partials/header.php';
 require_once '../config/grammarly_applications.php';
 require_once '../config/mail_helper.php';
 
-ensure_grammarly_applications_table($pdo);
+$schema_error = '';
+try {
+    ensure_grammarly_applications_table($pdo);
+} catch (PDOException $exception) {
+    $schema_error = 'The Grammarly applications table is not available. Ask the database administrator to run the application schema migration.';
+    error_log('Grammarly admin schema check failed: ' . $exception->getMessage());
+}
 
 function send_grammarly_status_email(array $application, string $status): bool
 {
@@ -98,12 +104,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$applications = $pdo->query('SELECT * FROM grammarly_applications ORDER BY id DESC')->fetchAll(PDO::FETCH_ASSOC);
-$total_count = count($applications);
-$pending_count = (int) $pdo->query("SELECT COUNT(*) FROM grammarly_applications WHERE status = 'Pending' OR status IS NULL OR status = ''")->fetchColumn();
-$approved_count = (int) $pdo->query("SELECT COUNT(*) FROM grammarly_applications WHERE status = 'Approved'")->fetchColumn();
-$declined_count = (int) $pdo->query("SELECT COUNT(*) FROM grammarly_applications WHERE status = 'Declined'")->fetchColumn();
-$closed_count = (int) $pdo->query("SELECT COUNT(*) FROM grammarly_applications WHERE status = 'Closed'")->fetchColumn();
+$applications = [];
+$total_count = $pending_count = $approved_count = $declined_count = $closed_count = 0;
+if ($schema_error === '') {
+    try {
+        $applications = $pdo->query('SELECT * FROM grammarly_applications ORDER BY id DESC')->fetchAll(PDO::FETCH_ASSOC);
+        $total_count = count($applications);
+        $pending_count = (int) $pdo->query("SELECT COUNT(*) FROM grammarly_applications WHERE status = 'Pending' OR status IS NULL OR status = ''")->fetchColumn();
+        $approved_count = (int) $pdo->query("SELECT COUNT(*) FROM grammarly_applications WHERE status = 'Approved'")->fetchColumn();
+        $declined_count = (int) $pdo->query("SELECT COUNT(*) FROM grammarly_applications WHERE status = 'Declined'")->fetchColumn();
+        $closed_count = (int) $pdo->query("SELECT COUNT(*) FROM grammarly_applications WHERE status = 'Closed'")->fetchColumn();
+    } catch (PDOException $exception) {
+        $schema_error = 'The Grammarly applications table is not available. Ask the database administrator to run the application schema migration.';
+        error_log('Grammarly admin query failed: ' . $exception->getMessage());
+    }
+}
 
 function grammarly_file_button(int $application_id, string $field, string $filename, string $label): string
 {
@@ -113,7 +128,9 @@ function grammarly_file_button(int $application_id, string $field, string $filen
     }
 
     $href = '../document_download.php?source=grammarly&id=' . $application_id . '&field=' . rawurlencode($field);
-    $extension = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
+    // Stored files are encrypted and deliberately use a .enc extension. The
+    // field, not the storage filename, determines how the preview is shown.
+    $extension = $field === 'signature' ? 'image' : 'document';
 
     return '<button type="button" class="btn btn-sm btn-outline-primary mb-2 grammarly-file-trigger" data-toggle="modal" data-target="#grammarlyFileModal" data-file-href="' . htmlspecialchars($href) . '" data-file-title="' . htmlspecialchars($label) . '" data-file-ext="' . htmlspecialchars($extension) . '">' . htmlspecialchars($label) . '</button>';
 }
@@ -210,6 +227,7 @@ function grammarly_file_button(int $application_id, string $field, string $filen
 
 <div class="grammarly-admin-card">
     <h2 class="page-title mb-3"><i class="fas fa-spell-check"></i> Manage Grammarly Applications</h2>
+    <?php if ($schema_error !== ''): ?><div class="alert alert-warning"><?php echo htmlspecialchars($schema_error); ?></div><?php endif; ?>
     <p class="text-muted">Review, update, or remove Grammarly Premium application submissions from the website.</p>
     <hr>
 
@@ -358,8 +376,6 @@ function grammarly_file_button(int $application_id, string $field, string $filen
     var frame = document.getElementById('grammarlyFilePreviewFrame');
     var fallback = document.getElementById('grammarlyFilePreviewFallback');
     var fallbackLink = document.getElementById('grammarlyFilePreviewFallbackLink');
-    var imageExtensions = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
-    var frameExtensions = ['pdf'];
 
     document.addEventListener('click', function (event) {
         var trigger = event.target.closest('.grammarly-file-trigger');
@@ -379,13 +395,13 @@ function grammarly_file_button(int $application_id, string $field, string $filen
         fallback.style.display = 'none';
         fallbackLink.setAttribute('href', href);
 
-        if (imageExtensions.indexOf(extension) !== -1) {
+        if (extension === 'image') {
             image.src = href;
             image.style.display = 'block';
             return;
         }
 
-        if (frameExtensions.indexOf(extension) !== -1) {
+        if (extension === 'document') {
             frame.src = href;
             frame.style.display = 'block';
             return;

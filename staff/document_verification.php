@@ -86,8 +86,8 @@ $verifications = staff_fetch_document_verifications($pdo, $id);
                         <h3><?php echo staff_h($label); ?></h3>
                         <div class="doc-preview">
                             <?php if (!empty($member[$key])): ?>
-                                <?php $file = '../document_download.php?source=membership&id=' . (int) $id . '&field=' . rawurlencode($key); $ext = strtolower(pathinfo($member[$key], PATHINFO_EXTENSION)); ?>
-                                <?php if (in_array($ext, ['jpg', 'jpeg', 'png', 'gif', 'webp'], true)): ?>
+                                <?php $file = '../document_download.php?source=membership&id=' . (int) $id . '&field=' . rawurlencode($key); ?>
+                                <?php if (in_array($key, ['photo', 'signature'], true)): ?>
                                     <a href="<?php echo staff_h($file); ?>" target="_blank" rel="noopener"><img src="<?php echo staff_h($file); ?>" alt="<?php echo staff_h($label); ?>"></a>
                                 <?php else: ?>
                                     <a href="<?php echo staff_h($file); ?>" target="_blank" rel="noopener" class="btn btn-light border"><i class="fas fa-file mr-2"></i>Open File</a>

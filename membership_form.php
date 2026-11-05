@@ -23,10 +23,10 @@ if (isset($_GET['success'])) {
     $show_success_popup = true;
 
     if ($_GET['success'] == 'temp') {
-        $success_popup_title = "Application Submitted!";
-        $success_popup_message = "Your temporary membership application has been submitted successfully.";
+        $success_popup_title = "Application Submitted Successfully!";
+        $success_popup_message = "Your temporary membership application has been submitted successfully to the Mahatma Gandhi University Library. Your application will be reviewed by the library authorities.";
     } else {
-        $success_popup_title = "Application Submitted!";
+        $success_popup_title = "Application Submitted Successfully!";
         $success_popup_message = "Your permanent membership application has been submitted successfully.";
     }
 
@@ -36,7 +36,7 @@ if (isset($_GET['success'])) {
 }
 
 $nameErr=$dobErr=$phoneErr=$emailErr=$categoryErr=$transactionErr="";
-$genderErr=$courseErr=$addressErr=$membershipTypeErr=$departmentErr="";
+$genderErr=$courseErr=$institutionErr=$addressErr=$purposeErr=$membershipTypeErr=$departmentErr="";
 $photoErr=$signatureErr=$duplicateErr=$documentErr=$guardianPhoneErr=$declarationErr="";
 $formValidationErr = "";
 $membership_type = "";
@@ -79,51 +79,62 @@ if($_SERVER["REQUEST_METHOD"]=="POST"){
     $date_applied = date('Y-m-d');
 
     if ($membership_type === "Temporary") {
-        $name = strtoupper(trim($_POST['temp_name'] ?? ""));
+        $upper = static function (string $value): string {
+            $value = trim($value);
+            return function_exists('mb_strtoupper') ? mb_strtoupper($value, 'UTF-8') : strtoupper($value);
+        };
+        $name = $upper((string) ($_POST['temp_name'] ?? ""));
         $dob_input = trim($_POST['temp_dob'] ?? "");
         $dob = null;
         $category = trim($_POST['temp_category'] ?? "");
         $gender = trim($_POST['temp_gender'] ?? "");
-        $course = trim($_POST['temp_course'] ?? "");
-        $institution = trim($_POST['temp_institution'] ?? "");
+        $course = $upper((string) ($_POST['temp_course'] ?? ""));
+        $institution = $upper((string) ($_POST['temp_institution'] ?? ""));
         $temp_country_code = trim($_POST['temp_country_code'] ?? "+91");
         $phone_local = preg_replace('/\D+/', '', (string) ($_POST['temp_phone'] ?? ""));
         $phone = $temp_country_code . $phone_local;
         $email = trim($_POST['temp_email'] ?? "");
-        $permanent_address = trim($_POST['temp_address'] ?? "");
+        $permanent_address = $upper((string) ($_POST['temp_address'] ?? ""));
         $purpose_of_membership = trim($_POST['temp_purpose'] ?? "");
         $transaction_id = trim($_POST['temp_transaction_id'] ?? "");
 
         if (empty($name)) { $nameErr = "Name is required"; }
+        elseif (!preg_match("/^[\\p{L}][\\p{L} .'-]{1,149}$/u", $name)) { $nameErr = "Enter a valid name using letters and name characters only"; }
         if (empty($dob_input)) {
             $dobErr = "Date of birth is required";
         } else {
             $dob_date = DateTime::createFromFormat('Y-m-d', $dob_input);
             if (!$dob_date || $dob_date->format('Y-m-d') !== $dob_input) {
                 $dobErr = "Enter a valid date of birth";
+            } elseif ($dob_date > new DateTime('today')) {
+                $dobErr = "Date of birth cannot be in the future";
             } else {
                 $dob = $dob_date->format('Y-m-d');
             }
         }
-        if (empty($category)) { $categoryErr = "Category is required"; }
-        if (empty($gender)) { $genderErr = "Gender is required"; }
+        if (!in_array($category, ['Student', 'Research Scholar', 'Teacher', 'Others'], true)) { $categoryErr = "Please select a category"; }
+        if (!in_array($gender, ['Male', 'Female', 'Other'], true)) { $genderErr = "Please select a gender"; }
         if (empty($course)) { $courseErr = "Course is required"; }
+        if (empty($institution)) { $institutionErr = "Institution is required"; }
         if (!preg_match('/^\+[1-9][0-9]{0,3}$/', $temp_country_code)) {
             $phoneErr = "Select a valid country code";
         } elseif (empty($phone_local)) {
             $phoneErr = "Phone number required";
-        } elseif (!preg_match('/^[0-9]{6,15}$/', $phone_local)) {
+        } elseif ($temp_country_code === '+91' && !preg_match('/^[6-9][0-9]{9}$/', $phone_local)) {
+            $phoneErr = "Please enter a valid 10-digit Indian mobile number";
+        } elseif ($temp_country_code !== '+91' && !preg_match('/^[0-9]{6,15}$/', $phone_local)) {
             $phoneErr = "Phone number must contain 6 to 15 digits";
         }
         if (empty($email)) {
             $emailErr = "Email is required";
         } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            $emailErr = "Invalid email format";
+            $emailErr = "Please enter a valid email address";
         }
-        if (empty($institution)) { $courseErr = "Institution is required"; }
-        if (empty($permanent_address)) { $addressErr = "Address required"; }
-        if (empty($purpose_of_membership)) { $addressErr = "Purpose of membership is required"; }
-        if (empty($transaction_id)) { $transactionErr = "Transaction ID required"; }
+        if (empty($permanent_address)) { $addressErr = "Residential address is required"; }
+        elseif ((function_exists('mb_strlen') ? mb_strlen($permanent_address, 'UTF-8') : strlen($permanent_address)) < 10) { $addressErr = "Residential address must be at least 10 characters"; }
+        if (empty($purpose_of_membership)) { $purposeErr = "Purpose of membership is required"; }
+        if (empty($transaction_id)) { $transactionErr = "Transaction ID is required"; }
+        elseif (!preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]{5,99}$/', $transaction_id)) { $transactionErr = "Enter a valid transaction ID (6–100 letters, numbers, . _ or -)"; }
         if (!isset($_POST['declaration'])) { $declarationErr = "You must accept the declaration"; }
 
         // Check for duplicate application
@@ -152,7 +163,20 @@ if($_SERVER["REQUEST_METHOD"]=="POST"){
             }
         }
 
-        if ($nameErr=="" && $dobErr=="" && $categoryErr=="" && $genderErr=="" && $courseErr=="" && $phoneErr=="" && $emailErr=="" && $addressErr=="" && $transactionErr=="" && $declarationErr=="" && $duplicateErr=="") {
+        if ($transactionErr === '') {
+            $transactionCheck = $pdo->prepare('SELECT id FROM library_membership WHERE transaction_id = ? LIMIT 1');
+            $transactionCheck->execute([$transaction_id]);
+            if ($transactionCheck->fetchColumn()) {
+                $transactionErr = 'This transaction reference has already been submitted. It will be checked manually by library staff.';
+            }
+        }
+
+        if ($nameErr=="" && $dobErr=="" && $categoryErr=="" && $genderErr=="" && $courseErr=="" && $institutionErr=="" && $phoneErr=="" && $emailErr=="" && $addressErr=="" && $purposeErr=="" && $transactionErr=="" && $declarationErr=="" && $duplicateErr=="") {
+            if (!mgu_membership_submission_allowed()) {
+                $formValidationErr = 'Too many submissions. Please wait 15 minutes and try again.';
+            } else {
+            try {
+            $pdo->beginTransaction();
             $sql = "INSERT INTO library_membership
                 (membership_type, category, name, dob, gender, course, institution, phone, email, permanent_address, purpose_of_membership, transaction_id, photo, signature, date_applied)
                 VALUES
@@ -177,6 +201,8 @@ if($_SERVER["REQUEST_METHOD"]=="POST"){
                 ':date_applied' => $date_applied
             ]);
 
+            $pdo->commit();
+
             $message = "<div class='alert alert-success mt-3'><i class='fa fa-check-circle mr-2'></i>Temporary Membership Application Submitted Successfully</div>";
             $application_id = (int) $pdo->lastInsertId();
             $mail_error = '';
@@ -184,28 +210,40 @@ if($_SERVER["REQUEST_METHOD"]=="POST"){
             membership_record_mail_delivery($pdo, $application_id, 'submission', $mail_sent, $mail_error);
             header("Location: membership_form.php?success=temp&application_id=" . $application_id);
             exit();
+            } catch (Throwable $exception) {
+                if ($pdo->inTransaction()) { $pdo->rollBack(); }
+                error_log('Temporary membership submission failed: ' . $exception->getMessage());
+                $formValidationErr = 'We could not submit your application. Please try again later.';
+            }
+            }
         } elseif (!empty($duplicateErr)) {
             $message = "<div class='alert alert-danger mt-3'><i class='fa fa-exclamation-circle mr-2'></i>" . $duplicateErr . "</div>";
         }
     } elseif (in_array($membership_type, $allowed_membership_types, true)) {
-        $name = strtoupper(trim($_POST['name'] ?? ""));
+        $upper = static function (string $value): string {
+            $value = trim($value);
+            return function_exists('mb_strtoupper') ? mb_strtoupper($value, 'UTF-8') : strtoupper($value);
+        };
+        $name = $upper((string) ($_POST['name'] ?? ""));
         $dob_input = trim($_POST['dob'] ?? "");
         $dob = null;
         // The selected membership is the authoritative category. Do not rely
         // on the hidden browser field, which can be changed before submission.
         $category = $membership_type;
         $gender = trim($_POST['gender'] ?? "");
-        $qualification = trim($_POST['qualification'] ?? "");
-        $course = trim($_POST['course'] ?? "");
+        $qualification = $upper((string) ($_POST['qualification'] ?? ""));
+        $course = $upper((string) ($_POST['course'] ?? ""));
         $department = trim($_POST['department'] ?? "");
         $other_department = trim($_POST['other_department'] ?? "");
         $university = trim($_POST['university'] ?? "");
-        $institution = $department === "Others" ? $other_department : ($category === "Graduate Membership" ? $university : $department);
-        $institutional_address = trim($_POST['institutional_address'] ?? "");
-        $communication_address = trim($_POST['communication_address'] ?? "");
-        $permanent_house_name = trim($_POST['permanent_house_name'] ?? "");
-        $permanent_place = trim($_POST['permanent_place'] ?? "");
-        $permanent_district = trim($_POST['permanent_district'] ?? "");
+        $institution = $category === 'Institutional Membership'
+            ? $name
+            : ($department === "others" ? $upper($other_department) : ($category === "Graduate Membership" ? $upper($university) : $upper($department)));
+        $institutional_address = $upper((string) ($_POST['institutional_address'] ?? ""));
+        $communication_address = $upper((string) ($_POST['communication_address'] ?? ""));
+        $permanent_house_name = $upper((string) ($_POST['permanent_house_name'] ?? ""));
+        $permanent_place = $upper((string) ($_POST['permanent_place'] ?? ""));
+        $permanent_district = $upper((string) ($_POST['permanent_district'] ?? ""));
         $permanent_pincode = trim($_POST['permanent_pincode'] ?? "");
         $guardian_country_code = trim($_POST['guardian_country_code'] ?? "+91");
         $guardian_phone_local = preg_replace('/\D+/', '', (string) ($_POST['guardian_phone'] ?? ""));
@@ -215,19 +253,22 @@ if($_SERVER["REQUEST_METHOD"]=="POST"){
         $phone_local = preg_replace('/\D+/', '', (string) ($_POST['phone'] ?? ""));
         $phone = $country_code . $phone_local;
         $email = trim($_POST['email'] ?? "");
-        $guardian = trim($_POST['guardian'] ?? "");
+        $guardian = $upper((string) ($_POST['guardian'] ?? ""));
         $blood_group = trim($_POST['blood_group'] ?? "");
         $transaction_id = trim($_POST['transaction_id'] ?? "");
         $transaction_date = trim($_POST['transaction_date'] ?? "");
-        $place = trim($_POST['place'] ?? "");
+        $place = $upper((string) ($_POST['place'] ?? ""));
         $faculty_status = trim($_POST['faculty_status'] ?? "");
         $duration = trim($_POST['duration'] ?? "");
         $declaration = isset($_POST['declaration']);
 
-        if (empty($name)) { $nameErr = "Name is required"; }
-        if (empty($dob_input)) {
+        $is_institutional = $category === 'Institutional Membership';
+        if (empty($name)) { $nameErr = $is_institutional ? "Institution name is required" : "Name is required"; }
+        elseif (!$is_institutional && !preg_match("/^[\\p{L}][\\p{L} .'-]{1,149}$/u", $name)) { $nameErr = "Enter a valid name using letters and name characters only"; }
+        elseif ($is_institutional && (function_exists('mb_strlen') ? mb_strlen($name, 'UTF-8') : strlen($name)) < 2) { $nameErr = "Institution name must be at least 2 characters"; }
+        if (!$is_institutional && empty($dob_input)) {
             $dobErr = "Date of birth is required";
-        } else {
+        } elseif (!$is_institutional) {
             $dob_date = DateTime::createFromFormat('Y-m-d', $dob_input);
             if (!$dob_date || $dob_date->format('Y-m-d') !== $dob_input) {
                 $dobErr = "Enter a valid date of birth";
@@ -236,14 +277,14 @@ if($_SERVER["REQUEST_METHOD"]=="POST"){
             }
         }
         if (empty($category)) { $categoryErr = "Category is required"; }
-        if (empty($gender)) { $genderErr = "Gender is required"; }
-        if (empty($qualification)) { $courseErr = "Educational qualification is required"; }
-        if (empty($course)) { $courseErr = "Course / programme is required"; }
-        if ($category === "Graduate Membership") {
+        if (!$is_institutional && empty($gender)) { $genderErr = "Gender is required"; }
+        if (!$is_institutional && empty($qualification)) { $courseErr = "Educational qualification is required"; }
+        if (!$is_institutional && empty($course)) { $courseErr = "Course / programme is required"; }
+        if (!$is_institutional && $category === "Graduate Membership") {
             if (empty($university)) { $departmentErr = "University is required"; }
-        } elseif (empty($department)) {
+        } elseif (!$is_institutional && empty($department)) {
             $departmentErr = "Department is required";
-        } elseif ($department === "Others" && empty($other_department)) {
+        } elseif (!$is_institutional && $department === "others" && empty($other_department)) {
             $departmentErr = "Please specify department";
         }
         if (!preg_match('/^\+[1-9][0-9]{0,3}$/', $country_code)) {
@@ -258,47 +299,50 @@ if($_SERVER["REQUEST_METHOD"]=="POST"){
         } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
             $emailErr = "Invalid email format";
         }
-        if (empty($permanent_house_name) || empty($permanent_place) || empty($permanent_district) || empty($permanent_pincode)) {
+        if ($is_institutional && (empty($institutional_address) || empty($permanent_place) || empty($permanent_district) || empty($permanent_pincode))) {
+            $addressErr = "Institution address is required";
+        } elseif (!$is_institutional && (empty($permanent_house_name) || empty($permanent_place) || empty($permanent_district) || empty($permanent_pincode))) {
             $addressErr = "Complete permanent address is required";
-        } elseif (!preg_match("/^[0-9]{6}$/", $permanent_pincode)) {
+        } elseif (!$is_institutional && !preg_match("/^[0-9]{6}$/", $permanent_pincode)) {
             $addressErr = "PIN code must be 6 digits";
         }
-        if (!preg_match('/^\+[1-9][0-9]{0,3}$/', $guardian_country_code)) {
+        if (!$is_institutional && !preg_match('/^\+[1-9][0-9]{0,3}$/', $guardian_country_code)) {
             $guardianPhoneErr = "Select a valid guardian country code";
-        } elseif (empty($guardian_phone_local)) {
+        } elseif (!$is_institutional && empty($guardian_phone_local)) {
             $guardianPhoneErr = "Guardian phone number is required";
-        } elseif (!preg_match('/^[0-9]{6,15}$/', $guardian_phone_local)) {
+        } elseif (!$is_institutional && !preg_match('/^[0-9]{6,15}$/', $guardian_phone_local)) {
             $guardianPhoneErr = "Guardian phone must contain 6 to 15 digits";
         }
-        if (empty($purpose_of_membership) || empty($guardian) || empty($blood_group) || empty($place)) {
+        if (!$is_institutional && (empty($purpose_of_membership) || empty($guardian) || empty($blood_group) || empty($place))) {
             $formValidationErr = "Please complete every required application field.";
         }
-        if ($category !== "Graduate Membership" && (empty($institutional_address) || empty($communication_address))) {
+        if (!$is_institutional && $category !== "Graduate Membership" && (empty($institutional_address) || empty($communication_address))) {
             $addressErr = "Institution and communication addresses are required";
         }
         if (empty($transaction_id)) { $transactionErr = "Transaction ID required"; }
+        elseif (!preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]{5,99}$/', $transaction_id)) { $transactionErr = "Enter a valid transaction ID"; }
         if (empty($transaction_date)) {
             $transactionErr = "Transaction date is required";
         } else {
             $payment_date = DateTime::createFromFormat('Y-m-d', $transaction_date);
-            if (!$payment_date || $payment_date->format('Y-m-d') !== $transaction_date) {
+            if (!$payment_date || $payment_date->format('Y-m-d') !== $transaction_date || $payment_date > new DateTime('today')) {
                 $transactionErr = "Enter a valid transaction date";
             }
         }
         if (!$declaration) { $declarationErr = "You must accept the declaration"; }
         if (empty($duration) && $category === "DASP Membership") { $courseErr = "Duration of course is required"; }
         if ($category === "Faculty Membership" && empty($faculty_status)) { $categoryErr = "Select staff type"; }
-        if (empty($_FILES['photo']['name']) || $_FILES['photo']['error'] !== 0) {
+        if (!$is_institutional && (empty($_FILES['photo']['name']) || $_FILES['photo']['error'] !== 0)) {
             $photoErr = "Photo is required";
         }
-        if (empty($_FILES['signature']['name']) || $_FILES['signature']['error'] !== 0) {
+        if (!$is_institutional && (empty($_FILES['signature']['name']) || $_FILES['signature']['error'] !== 0)) {
             $signatureErr = "Signature is required";
         }
         if (empty($_FILES['payment_receipt']['name']) || $_FILES['payment_receipt']['error'] !== 0) {
             $documentErr = "Payment receipt is required";
         }
         if (empty($_FILES['recommendation']['name']) || $_FILES['recommendation']['error'] !== 0) {
-            $documentErr = "Recommendation letter from HoD is required";
+            $documentErr = $is_institutional ? "Recommendation letter from the Principal is required" : "Recommendation letter from HoD is required";
         }
         if ($category === "Faculty Membership" && $faculty_status === "Contract Staff" &&
             (empty($_FILES['appointment_order']['name']) || $_FILES['appointment_order']['error'] !== 0)) {
@@ -325,17 +369,17 @@ if($_SERVER["REQUEST_METHOD"]=="POST"){
 
         // Browser accept attributes are advisory only. Validate every public
         // upload on the server before moving any file into the web directory.
-        $membership_image_types = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
+        $membership_image_types = ['image/jpeg' => 'jpg', 'image/png' => 'png'];
         $membership_document_types = $membership_image_types + ['application/pdf' => 'pdf'];
         if ($photoErr === '' && !mgu_uploaded_file_is_allowed($_FILES['photo'], $membership_image_types)) {
-            $photoErr = 'Use a JPG, PNG, or WEBP photo no larger than 5 MB.';
+            $photoErr = 'Use a JPG or PNG photo no larger than 5 MB.';
         }
         if ($signatureErr === '' && !mgu_uploaded_file_is_allowed($_FILES['signature'], $membership_image_types)) {
-            $signatureErr = 'Use a JPG, PNG, or WEBP signature no larger than 5 MB.';
+            $signatureErr = 'Use a JPG or PNG signature no larger than 5 MB.';
         }
         foreach (['recommendation', 'payment_receipt', 'appointment_order', 'graduate_recommendation', 'principal_recommendation', 'guide_recommendation', 'dr_ar_recommendation', 'dasp_recommendation'] as $upload_field) {
             if (!empty($_FILES[$upload_field]['name']) && !mgu_uploaded_file_is_allowed($_FILES[$upload_field], $membership_document_types)) {
-                $documentErr = 'Supporting documents must be PDF, JPG, PNG, or WEBP files no larger than 5 MB.';
+                $documentErr = 'Supporting documents must be PDF, JPG, or PNG files no larger than 5 MB.';
                 break;
             }
         }
@@ -367,12 +411,12 @@ if($_SERVER["REQUEST_METHOD"]=="POST"){
         }
 
         if ($nameErr=="" && $dobErr=="" && $categoryErr=="" && $genderErr=="" && $courseErr=="" && $departmentErr=="" && $phoneErr=="" && $emailErr=="" && $addressErr=="" && $guardianPhoneErr=="" && $transactionErr=="" && $photoErr=="" && $signatureErr=="" && $documentErr=="" && $declarationErr=="" && $formValidationErr=="" && $duplicateErr=="") {
-            $uploadDir = __DIR__ . '/uploads/private/memberships/';
+            $uploadDir = mgu_private_upload_directory('memberships');
             if (!is_dir($uploadDir)) {
                 mkdir($uploadDir, 0750, true);
             }
 
-            $imageTypes = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
+            $imageTypes = ['image/jpeg' => 'jpg', 'image/png' => 'png'];
             $documentTypes = $imageTypes + ['application/pdf' => 'pdf'];
 
             $photoName = "";
@@ -382,23 +426,23 @@ if($_SERVER["REQUEST_METHOD"]=="POST"){
             $additionalRecommendationName = "";
 
             if (isset($_FILES['photo']) && $_FILES['photo']['error'] == 0) {
-                $photoName = mgu_upload_file($_FILES['photo'], $uploadDir, $imageTypes);
+                $photoName = mgu_upload_private_file($_FILES['photo'], $uploadDir, $imageTypes);
                 if ($photoName !== false && $photoName !== '') {
-                    $photoName = 'private/memberships/' . $photoName;
+                    $photoName = 'memberships/' . $photoName;
                 }
             }
 
             if (isset($_FILES['signature']) && $_FILES['signature']['error'] == 0) {
-                $signatureName = mgu_upload_file($_FILES['signature'], $uploadDir, $imageTypes);
+                $signatureName = mgu_upload_private_file($_FILES['signature'], $uploadDir, $imageTypes);
                 if ($signatureName !== false && $signatureName !== '') {
-                    $signatureName = 'private/memberships/' . $signatureName;
+                    $signatureName = 'memberships/' . $signatureName;
                 }
             }
 
             if (!empty($_FILES['recommendation']['name']) && $_FILES['recommendation']['error'] == 0) {
-                $recommendationName = mgu_upload_file($_FILES['recommendation'], $uploadDir, $documentTypes);
+                $recommendationName = mgu_upload_private_file($_FILES['recommendation'], $uploadDir, $documentTypes);
                 if ($recommendationName !== false && $recommendationName !== '') {
-                    $recommendationName = 'private/memberships/' . $recommendationName;
+                    $recommendationName = 'memberships/' . $recommendationName;
                 }
             }
             $fileMap = [
@@ -412,20 +456,20 @@ if($_SERVER["REQUEST_METHOD"]=="POST"){
             ];
             foreach ($fileMap as $field => $variable) {
                 if (!empty($_FILES[$field]['name']) && $_FILES[$field]['error'] === 0) {
-                    ${$variable} = mgu_upload_file($_FILES[$field], $uploadDir, $documentTypes);
+                    ${$variable} = mgu_upload_private_file($_FILES[$field], $uploadDir, $documentTypes);
                     if (${$variable} !== false && ${$variable} !== '') {
-                        ${$variable} = 'private/memberships/' . ${$variable};
+                        ${$variable} = 'memberships/' . ${$variable};
                     }
                 }
             }
 
             if ($photoName === false || $signatureName === false) {
-                $photoErr = 'Photo and signature must be JPG, PNG, or WEBP files no larger than 5 MB.';
+                $photoErr = 'Photo and signature must be JPG or PNG files no larger than 5 MB.';
                 $signatureName = $signatureName === false ? '' : $signatureName;
                 $photoName = $photoName === false ? '' : $photoName;
             }
             if ($recommendationName === false || $paymentReceiptName === false || $additionalRecommendationName === false) {
-                $documentErr = 'Supporting documents must be PDF, JPG, PNG, or WEBP files no larger than 5 MB.';
+                $documentErr = 'Supporting documents must be PDF, JPG, or PNG files no larger than 5 MB.';
                 $recommendationName = $recommendationName === false ? '' : $recommendationName;
                 $paymentReceiptName = $paymentReceiptName === false ? '' : $paymentReceiptName;
                 $additionalRecommendationName = $additionalRecommendationName === false ? '' : $additionalRecommendationName;
@@ -506,6 +550,9 @@ if($_SERVER["REQUEST_METHOD"]=="POST"){
     }
 }
 ?>
+
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/intl-tel-input@18.1.1/build/css/intlTelInput.css">
+<script src="https://cdn.jsdelivr.net/npm/intl-tel-input@18.1.1/build/js/intlTelInput.min.js"></script>
 
 <style>
     .theme-yellow { color: #f8b600 !important; }
@@ -968,53 +1015,15 @@ if($_SERVER["REQUEST_METHOD"]=="POST"){
     #membershipApplicationForm .custom-file-label { display: flex; align-items: center; }
     #membershipApplicationForm .custom-file-label::after { height: 44px; padding-top: .72rem; border-radius: 0 8px 8px 0; background: #e8f0f7; color: #193b5d; }
     .declaration-box { border: 1px solid #f4d27a; border-left: 5px solid #f8b600; border-radius: 12px; background: #fffcf3; }
-    .phone-control {
-        display: flex;
-        min-height: 48px;
-        overflow: hidden;
-        border: 1px solid #ccd8e5;
-        border-radius: 10px;
-        background: #fff;
-        transition: border-color .2s ease, box-shadow .2s ease;
-    }
-    .phone-control:focus-within {
-        border-color: #1871aa;
-        box-shadow: 0 0 0 .2rem rgba(24, 113, 170, .14);
-    }
-    .phone-country-select {
-        flex: 0 0 108px;
-        border-right: 1px solid #ccd8e5;
-        background: #f7fafc;
-    }
-    .phone-country-select select {
-        width: 100%;
-        height: 46px;
-        padding: 0 25px 0 13px;
-        border: 0;
-        border-radius: 0;
-        outline: 0;
-        background-color: transparent;
-        color: #193b5d;
-        cursor: pointer;
-        font-size: .9rem;
-        font-weight: 800;
-        text-overflow: ellipsis;
-    }
-    .phone-country-select select:focus { background: #edf6fc; }
-    .phone-control .form-control {
-        min-width: 0;
-        height: 46px;
-        min-height: 46px !important;
-        border: 0 !important;
-        border-radius: 0 !important;
-        box-shadow: none !important;
-    }
-    .phone-control .form-control:focus { box-shadow: none !important; }
-    @media (max-width: 460px) {
-        .phone-country-select { flex-basis: 94px; }
-        .phone-country-select select { font-size: .84rem; }
-    }
-    .form-control.is-invalid, .custom-select.is-invalid { border-color: #dc3545; }
+    .phone-control { width: 100%; }
+    .phone-control .iti { display: block; width: 100%; }
+    .phone-control .form-control { width: 100%; }
+    .form-control.is-invalid, .custom-select.is-invalid, .phone-control.is-invalid { border-color: #dc3545 !important; }
+    .form-control.is-valid, .custom-select.is-valid { border-color: #28a745 !important; }
+    .field-error { display: none; margin-top: .38rem; color: #bd2633; font-size: .82rem; font-weight: 600; }
+    .field-error:not(:empty) { display: block; }
+    .file-selection-meta { display: flex; align-items: center; gap: .65rem; margin-top: .45rem; color: #536579; font-size: .82rem; }
+    .file-selection-meta button { padding: .08rem .45rem; }
     .field-validation-message { display: none; margin-top: .35rem; color: #bd2633; font-size: .82rem; font-weight: 600; }
     .was-validated .form-control:invalid ~ .field-validation-message,
     .was-validated .custom-select:invalid ~ .field-validation-message { display: block; }
@@ -1062,17 +1071,18 @@ if($_SERVER["REQUEST_METHOD"]=="POST"){
                                 <li>Select the appropriate membership type and fill in all application details accurately.</li>
                                 <li>Prepare the required files:
                                     <ul class="required-documents">
-                                        <li><strong>Photograph and signature:</strong> Upload each file smaller than 2 KB, wherever required.</li>
-                                        <li><strong>Recommendation letter:</strong> Download the required letter from the <a href="downloads.php">Downloads page</a>, complete it, and upload it with your application.</li>
-                                        <li><strong>Research Scholars:</strong> Attach a copy of your Registration Order.</li>
-                                        <li><strong>Foreign Students:</strong> Attach a copy of the first page of your Passport.</li>
-                                        <li><strong>Other supporting documents:</strong> Upload any additional documents required for your membership type.</li>
+                                        <li><strong>Photograph, signature, and supporting documents:</strong> Use JPG, PNG, or PDF files of 5 MB or less</li>
+                                        <li><strong>Recommendation letter:</strong> Download the required letter from the <a href="downloads.php">Downloads page</a> and upload it with your application</li>
+                                        <li><strong>Research Scholars:</strong> Attach a copy of your Registration Order</li>
+                                        <li><strong>Foreign Students:</strong> Attach a copy of the first page of your Passport</li>
+                                        <li><strong>Other supporting documents:</strong> Upload any additional documents required for your membership type</li>
+                                        <li><strong>Online Payments Only</strong></li>
                                     </ul>
                                 </li>
-                                <li>Pay using the QR scanner provided in the form, then enter the transaction ID accurately. Check it carefully for errors.</li>
-                                <li>Review all details and uploaded documents, accept the declaration, and submit the completed application.</li>
+                                <li>Pay using the QR scanner provided in the form, then enter the transaction ID accurately. Check it carefully for errors</li>
+                                <li>Review all details and uploaded documents, accept the declaration, and submit the completed application</li>
                             </ol>
-                            <p class="submission-warning font-weight-bold mb-4"><i class="fa fa-exclamation-triangle mr-2" aria-hidden="true"></i>INCOMPLETE APPLICATIONS WILL NOT BE PROCESSED.</p>
+                            <p class="submission-warning font-weight-bold mb-4"><i class="fa fa-exclamation-triangle mr-2" aria-hidden="true"></i>INCOMPLETE APPLICATIONS WILL NOT BE PROCESSED</p>
                             <div class="no-dues-notice">
                                 <h4 class="h6 mb-2"><i class="fa fa-book mr-2" aria-hidden="true"></i>No Dues Certificate Requirement</h4>
                                 <p class="mb-2">All Library members should collect a No Dues Certificate from the University Library before the applicable event or process below:</p>
@@ -1083,21 +1093,22 @@ if($_SERVER["REQUEST_METHOD"]=="POST"){
                                 </ul>
                             </div>
                         </div>
-                        <form method="post" enctype="multipart/form-data" id="membershipApplicationForm">
+                        <form method="post" enctype="multipart/form-data" id="membershipApplicationForm" novalidate>
                             <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(mgu_form_csrf_token(), ENT_QUOTES, 'UTF-8'); ?>">
+                            <?php if ($formValidationErr): ?><div class="alert alert-danger membership-form-alert" role="alert"><i class="fa fa-exclamation-circle mr-2" aria-hidden="true"></i><?php echo htmlspecialchars($formValidationErr); ?></div><?php endif; ?>
                            
                             <div class="form-group mb-5 membership-type-panel">
                                 <label for="membershipType" style="font-size: 1.1rem;"><i class="fa fa-id-card theme-yellow mr-2"></i>Select Membership Type</label>
                                 <select name="membership_type" id="membershipType" class="form-control form-control-lg custom-select" onchange="showSelectedMembershipForm(this.value)" required>
                                     <option value="">-- Choose Type --</option>
-                                    <option value="Temporary" <?php echo $membership_type === 'Temporary' ? 'selected' : ''; ?>>Temporary Membership</option>
                                     <option value="Student Membership" <?php echo $membership_type === 'Student Membership' ? 'selected' : ''; ?>>Student Membership</option>
-                                    <option value="Faculty Membership" <?php echo $membership_type === 'Faculty Membership' ? 'selected' : ''; ?>>Faculty Membership</option>
                                     <option value="Research Scholar Membership" <?php echo $membership_type === 'Research Scholar Membership' ? 'selected' : ''; ?>>Research Scholar Membership</option>
+                                    <option value="Faculty Membership" <?php echo $membership_type === 'Faculty Membership' ? 'selected' : ''; ?>>Faculty Membership</option>
                                     <option value="Non-Teaching Staff Membership" <?php echo $membership_type === 'Non-Teaching Staff Membership' ? 'selected' : ''; ?>>Non-Teaching Staff Membership</option>
                                     <option value="Graduate Membership" <?php echo $membership_type === 'Graduate Membership' ? 'selected' : ''; ?>>Graduate Membership</option>
                                     <option value="DASP Membership" <?php echo $membership_type === 'DASP Membership' ? 'selected' : ''; ?>>DASP Membership</option>
                                     <option value="Institutional Membership" <?php echo $membership_type === 'Institutional Membership' ? 'selected' : ''; ?>>Institutional Membership</option>
+                                    <option value="Temporary" <?php echo $membership_type === 'Temporary' ? 'selected' : ''; ?>>Temporary Membership</option>
                                 </select>
                                 <?php if($membershipTypeErr): ?><span class="error"><?php echo $membershipTypeErr; ?></span><?php endif; ?>
                             </div>
@@ -1108,50 +1119,51 @@ if($_SERVER["REQUEST_METHOD"]=="POST"){
                                
                                 <div class="row">
                                     <div class="col-md-6 form-group">
-                                        <label>Name of Applicant</label>
-                                        <input type="text" name="temp_name" class="form-control text-uppercase" oninput="this.value=this.value.toUpperCase()" value="<?php echo htmlspecialchars($_POST['temp_name'] ?? ''); ?>" required>
-                                        <?php if($nameErr): ?><span class="error"><?php echo $nameErr; ?></span><?php endif; ?>
+                                        <label for="temp_name">Name of Applicant</label>
+                                        <input type="text" id="temp_name" name="temp_name" class="form-control text-uppercase" value="<?php echo htmlspecialchars($_POST['temp_name'] ?? ''); ?>" aria-describedby="temp_name_error" required>
+                                        <span id="temp_name_error" class="field-error" role="alert"><?php echo htmlspecialchars($nameErr); ?></span>
                                     </div>
                                     <div class="col-md-6 form-group">
-                                        <label>Date of Birth</label>
-                                        <input type="date" name="temp_dob" class="form-control" value="<?php echo htmlspecialchars($_POST['temp_dob'] ?? ''); ?>" required>
-                                        <?php if($dobErr): ?><span class="error"><?php echo $dobErr; ?></span><?php endif; ?>
+                                        <label for="temp_dob">Date of Birth</label>
+                                        <input type="date" id="temp_dob" name="temp_dob" class="form-control" value="<?php echo htmlspecialchars($_POST['temp_dob'] ?? ''); ?>" aria-describedby="temp_dob_error" required>
+                                        <span id="temp_dob_error" class="field-error" role="alert"><?php echo htmlspecialchars($dobErr); ?></span>
                                     </div>
                                 </div>
 
                                 <div class="row">
                                     <div class="col-md-6 form-group">
-                                        <label>Gender</label>
-                                        <select name="temp_gender" class="form-control custom-select" required>
+                                        <label for="temp_gender">Gender</label>
+                                        <select id="temp_gender" name="temp_gender" class="form-control custom-select" aria-describedby="temp_gender_error" required>
                                             <option value="">Select</option>
                                             <option <?php echo (($_POST['temp_gender'] ?? '') == 'Male') ? 'selected' : ''; ?>>Male</option>
                                             <option <?php echo (($_POST['temp_gender'] ?? '') == 'Female') ? 'selected' : ''; ?>>Female</option>
                                             <option <?php echo (($_POST['temp_gender'] ?? '') == 'Other') ? 'selected' : ''; ?>>Other</option>
                                         </select>
-                                        <?php if($genderErr): ?><span class="error"><?php echo $genderErr; ?></span><?php endif; ?>
+                                        <span id="temp_gender_error" class="field-error" role="alert"><?php echo htmlspecialchars($genderErr); ?></span>
                                     </div>
                                     <div class="col-md-6 form-group">
-                                        <label>Category</label>
-                                        <select name="temp_category" class="form-control custom-select" required>
+                                        <label for="temp_category">Category</label>
+                                        <select id="temp_category" name="temp_category" class="form-control custom-select" aria-describedby="temp_category_error" required>
                                             <option value="">Select</option>
                                             <option <?php echo (($_POST['temp_category'] ?? '') == 'Student') ? 'selected' : ''; ?>>Student</option>
                                             <option <?php echo (($_POST['temp_category'] ?? '') == 'Research Scholar') ? 'selected' : ''; ?>>Research Scholar</option>
                                             <option <?php echo (($_POST['temp_category'] ?? '') == 'Teacher') ? 'selected' : ''; ?>>Teacher</option>
                                             <option <?php echo (($_POST['temp_category'] ?? '') == 'Others') ? 'selected' : ''; ?>>Others</option>
                                         </select>
-                                        <?php if($categoryErr): ?><span class="error"><?php echo $categoryErr; ?></span><?php endif; ?>
+                                        <span id="temp_category_error" class="field-error" role="alert"><?php echo htmlspecialchars($categoryErr); ?></span>
                                     </div>
                                 </div>
 
                                 <div class="row">
                                     <div class="col-md-6 form-group">
-                                        <label>Designation / Course</label>
-                                        <input type="text" name="temp_course" class="form-control" value="<?php echo htmlspecialchars($_POST['temp_course'] ?? ''); ?>" required>
-                                        <?php if($courseErr): ?><span class="error"><?php echo $courseErr; ?></span><?php endif; ?>
+                                        <label for="temp_course">Designation / Course</label>
+                                        <input type="text" id="temp_course" name="temp_course" class="form-control text-uppercase" value="<?php echo htmlspecialchars($_POST['temp_course'] ?? ''); ?>" aria-describedby="temp_course_error" required>
+                                        <span id="temp_course_error" class="field-error" role="alert"><?php echo htmlspecialchars($courseErr); ?></span>
                                     </div>
                                     <div class="col-md-6 form-group">
-                                        <label>Institution</label>
-                                        <input type="text" name="temp_institution" class="form-control" value="<?php echo htmlspecialchars($_POST['temp_institution'] ?? ''); ?>" required>
+                                        <label for="temp_institution">Institution</label>
+                                        <input type="text" id="temp_institution" name="temp_institution" class="form-control text-uppercase" value="<?php echo htmlspecialchars($_POST['temp_institution'] ?? ''); ?>" aria-describedby="temp_institution_error" required>
+                                        <span id="temp_institution_error" class="field-error" role="alert"><?php echo htmlspecialchars($institutionErr); ?></span>
                                     </div>
                                 </div>
 
@@ -1159,34 +1171,29 @@ if($_SERVER["REQUEST_METHOD"]=="POST"){
                                     <div class="col-md-6 form-group">
                                         <label for="temp_phone">Telephone Number</label>
                                         <div class="phone-control">
-                                            <div class="phone-country-select">
-                                                <select name="temp_country_code" id="temp_country_code" aria-label="Telephone country code" required>
-                                                    <?php foreach ($country_dial_codes as $dial_code => $country_label): ?>
-                                                        <option value="<?php echo htmlspecialchars($dial_code); ?>" <?php echo (($_POST['temp_country_code'] ?? '+91') === $dial_code) ? 'selected' : ''; ?>><?php echo htmlspecialchars($country_label); ?></option>
-                                                    <?php endforeach; ?>
-                                                </select>
-                                            </div>
                                             <input type="tel" id="temp_phone" name="temp_phone" class="form-control" inputmode="numeric" maxlength="15" minlength="6" pattern="[0-9]{6,15}" placeholder="Mobile number" value="<?php echo htmlspecialchars($_POST['temp_phone'] ?? ''); ?>" required>
+                                            <input type="hidden" name="temp_country_code" id="temp_country_code" value="<?php echo htmlspecialchars($_POST['temp_country_code'] ?? '+91'); ?>">
                                         </div>
-                                        <span class="field-validation-message">Enter 6 to 15 digits after the selected country code.</span>
-                                        <?php if($phoneErr): ?><span class="error"><?php echo $phoneErr; ?></span><?php endif; ?>
+                                        <span class="field-validation-message">For India, enter a 10-digit mobile number beginning with 6–9.</span>
+                                        <span id="temp_phone_error" class="field-error" role="alert"><?php echo htmlspecialchars($phoneErr); ?></span>
                                     </div>
                                     <div class="col-md-6 form-group">
-                                        <label>Email</label>
-                                        <input type="email" name="temp_email" class="form-control" value="<?php echo htmlspecialchars($_POST['temp_email'] ?? ''); ?>" required>
-                                        <?php if($emailErr): ?><span class="error"><?php echo $emailErr; ?></span><?php endif; ?>
+                                        <label for="temp_email">Email</label>
+                                        <input type="email" id="temp_email" name="temp_email" class="form-control" value="<?php echo htmlspecialchars($_POST['temp_email'] ?? ''); ?>" aria-describedby="temp_email_error" required>
+                                        <span id="temp_email_error" class="field-error" role="alert"><?php echo htmlspecialchars($emailErr); ?></span>
                                     </div>
                                 </div>
 
                                 <div class="form-group">
-                                    <label>Residential Address</label>
-                                    <textarea name="temp_address" class="form-control" rows="3" required><?php echo htmlspecialchars($_POST['temp_address'] ?? ''); ?></textarea>
-                                    <?php if($addressErr): ?><span class="error"><?php echo $addressErr; ?></span><?php endif; ?>
+                                    <label for="temp_address">Residential Address</label>
+                                    <textarea id="temp_address" name="temp_address" class="form-control text-uppercase" rows="3" aria-describedby="temp_address_error" required><?php echo htmlspecialchars($_POST['temp_address'] ?? ''); ?></textarea>
+                                    <span id="temp_address_error" class="field-error" role="alert"><?php echo htmlspecialchars($addressErr); ?></span>
                                 </div>
 
                                 <div class="form-group mb-5">
-                                    <label>Purpose of Membership</label>
-                                    <textarea name="temp_purpose" class="form-control" rows="2" required><?php echo htmlspecialchars($_POST['temp_purpose'] ?? ''); ?></textarea>
+                                    <label for="temp_purpose">Purpose of Membership</label>
+                                    <textarea id="temp_purpose" name="temp_purpose" class="form-control" rows="2" aria-describedby="temp_purpose_error" required><?php echo htmlspecialchars($_POST['temp_purpose'] ?? ''); ?></textarea>
+                                    <span id="temp_purpose_error" class="field-error" role="alert"><?php echo htmlspecialchars($purposeErr); ?></span>
                                 </div>
 
                                 <div class="card bg-light border-0 mb-4">
@@ -1196,9 +1203,10 @@ if($_SERVER["REQUEST_METHOD"]=="POST"){
                                         <p class="text-muted mb-4">Scan the QR code and complete the payment.</p>
                                        
                                         <div class="form-group text-left mb-0">
-                                            <label>Enter Transaction ID</label>
-                                            <input type="text" name="temp_transaction_id" class="form-control form-control-lg text-center" value="<?php echo htmlspecialchars($_POST['temp_transaction_id'] ?? ''); ?>" required>
-                                            <?php if($transactionErr): ?><span class="error text-center"><?php echo $transactionErr; ?></span><?php endif; ?>
+                                            <label for="temp_transaction_id">Enter Transaction ID</label>
+                                            <input type="text" id="temp_transaction_id" name="temp_transaction_id" class="form-control form-control-lg text-center" value="<?php echo htmlspecialchars($_POST['temp_transaction_id'] ?? ''); ?>" aria-describedby="temp_transaction_id_error temp_payment_note" required>
+                                            <small id="temp_payment_note" class="form-text text-muted">This reference is submitted for manual payment verification; entering it does not verify payment.</small>
+                                            <span id="temp_transaction_id_error" class="field-error text-center" role="alert"><?php echo htmlspecialchars($transactionErr); ?></span>
                                         </div>
                                     </div>
                                 </div>
@@ -1215,13 +1223,13 @@ if($_SERVER["REQUEST_METHOD"]=="POST"){
                                     <div class="custom-control custom-checkbox">
                                         <input type="checkbox" class="custom-control-input" id="temp_declaration" name="declaration" <?php echo !empty($_POST['declaration']) ? 'checked' : ''; ?> required>
                                         <label class="custom-control-label font-weight-bold" for="temp_declaration">I accept the declaration</label>
-                                        <?php if($declarationErr): ?><span class="error"><?php echo $declarationErr; ?></span><?php endif; ?>
+                                        <span id="temp_declaration_error" class="field-error" role="alert"><?php echo htmlspecialchars($declarationErr); ?></span>
                                     </div>
                                 </div>
 
                                 <div class="text-center mt-5">
-                                    <button type="submit" class="btn btn-theme-yellow btn-lg px-5 py-3 rounded-pill font-weight-bold shadow-sm">
-                                        <i class="fa fa-paper-plane mr-2"></i>Submit Application
+                                    <button type="submit" class="btn btn-theme-yellow btn-lg px-5 py-3 rounded-pill font-weight-bold shadow-sm" data-submit-button>
+                                        <i class="fa fa-paper-plane mr-2"></i><span class="submit-label">Submit Application</span>
                                     </button>
                                 </div>
                             </div>
@@ -1245,7 +1253,7 @@ if($_SERVER["REQUEST_METHOD"]=="POST"){
                                     </div>
                                 </div>
 
-                                <div class="row">
+                                <div class="row" id="personalIdentityRow">
                                     <div class="col-md-6 form-group">
                                         <label>Date of Birth</label>
                                         <input type="date" name="dob" class="form-control" value="<?php echo htmlspecialchars($_POST['dob'] ?? ''); ?>" required>
@@ -1263,7 +1271,7 @@ if($_SERVER["REQUEST_METHOD"]=="POST"){
                                     </div>
                                 </div>
 
-                                <div class="row">
+                                <div class="row" id="academicFieldsRow">
                                     <div class="col-md-6 form-group">
                                         <label>Educational Qualification</label>
                                         <input type="text" name="qualification" class="form-control" placeholder="eg: BSc/MSc/BA/Staff" value="<?php echo htmlspecialchars($_POST['qualification'] ?? ''); ?>" required>
@@ -1292,7 +1300,7 @@ if($_SERVER["REQUEST_METHOD"]=="POST"){
                                             "School of Nanoscience and Nanotechnology", "School of Energy Materials", "School of Food Science and Technology",
                                             "School of Data Analytics", "School of Gender Studies", "School of Polymer Science and Technology",
                                             "Department of Geology", "K. N. Raj School of Economics", "Institute for Integrated Programmes and Research in Basic Sciences",
-                                            "Institute for Multidisciplinary Programmes in Social Sciences", "Others"
+                                            "Institute for Multidisciplinary Programmes in Social Sciences", "others"
                                         ];
                                         foreach($departments as $dept) {
                                             $selected = (($_POST['department'] ?? '') == $dept) ? 'selected' : '';
@@ -1314,19 +1322,19 @@ if($_SERVER["REQUEST_METHOD"]=="POST"){
 
                                 <div class="row" id="institutionalAddressGroup">
                                     <div class="col-md-6 form-group">
-                                        <label>Institution Address</label>
+                                        <label id="institutionAddressLabel">Institution Address</label>
                                         <textarea name="institutional_address" class="form-control" rows="3" required><?php echo htmlspecialchars($_POST['institutional_address'] ?? ''); ?></textarea>
                                     </div>
-                                    <div class="col-md-6 form-group">
+                                    <div class="col-md-6 form-group" id="communicationAddressGroup">
                                         <label>Communication Address</label>
                                         <textarea name="communication_address" class="form-control" rows="3" required><?php echo htmlspecialchars($_POST['communication_address'] ?? ''); ?></textarea>
                                     </div>
                                 </div>
 
-                                <div class="form-group">
+                                <div class="form-group" id="permanentAddressGroup">
                                     <label>Permanent Address</label>
                                     <div class="row">
-                                        <div class="col-md-3"><input type="text" name="permanent_house_name" class="form-control mb-2" placeholder="House name" value="<?php echo htmlspecialchars($_POST['permanent_house_name'] ?? ''); ?>" required></div>
+                                        <div class="col-md-3" id="permanentHouseGroup"><input type="text" name="permanent_house_name" class="form-control mb-2" placeholder="House name" value="<?php echo htmlspecialchars($_POST['permanent_house_name'] ?? ''); ?>" required></div>
                                         <div class="col-md-3"><input type="text" name="permanent_place" class="form-control mb-2" placeholder="Place" value="<?php echo htmlspecialchars($_POST['permanent_place'] ?? ''); ?>" required></div>
                                         <div class="col-md-3"><input type="text" name="permanent_district" class="form-control mb-2" placeholder="District" value="<?php echo htmlspecialchars($_POST['permanent_district'] ?? ''); ?>" required></div>
                                         <div class="col-md-3"><input type="text" name="permanent_pincode" class="form-control mb-2" placeholder="PIN code" value="<?php echo htmlspecialchars($_POST['permanent_pincode'] ?? ''); ?>" maxlength="6" pattern="[0-9]{6}" required></div>
@@ -1338,23 +1346,17 @@ if($_SERVER["REQUEST_METHOD"]=="POST"){
                                     <label>Duration of Course</label>
                                     <input type="text" name="duration" class="form-control" value="<?php echo htmlspecialchars($_POST['duration'] ?? ''); ?>">
                                 </div>
-                                <div class="form-group mb-4">
+                                <div class="form-group mb-4" id="purposeGroup">
                                     <label>Purpose of Membership</label>
                                     <textarea name="purpose_of_membership" class="form-control" rows="2" required><?php echo htmlspecialchars($_POST['purpose_of_membership'] ?? ''); ?></textarea>
                                 </div>
 
-                                <div class="row">
+                                <div class="row" id="contactDetailsRow">
                                     <div class="col-md-6 form-group">
                                         <label for="phone">Phone</label>
                                         <div class="phone-control">
-                                            <div class="phone-country-select">
-                                                <select name="country_code" id="country_code" aria-label="Phone country code" required>
-                                                    <?php foreach ($country_dial_codes as $dial_code => $country_label): ?>
-                                                        <option value="<?php echo htmlspecialchars($dial_code); ?>" <?php echo (($_POST['country_code'] ?? '+91') === $dial_code) ? 'selected' : ''; ?>><?php echo htmlspecialchars($country_label); ?></option>
-                                                    <?php endforeach; ?>
-                                                </select>
-                                            </div>
                                             <input type="tel" id="phone" name="phone" class="form-control" inputmode="numeric" maxlength="15" minlength="6" pattern="[0-9]{6,15}" placeholder="Mobile number" value="<?php echo htmlspecialchars($_POST['phone'] ?? ''); ?>" required>
+                                            <input type="hidden" name="country_code" id="country_code" value="<?php echo htmlspecialchars($_POST['country_code'] ?? '+91'); ?>">
                                         </div>
                                         <span class="field-validation-message">Enter 6 to 15 digits after the selected country code.</span>
                                         <?php if($phoneErr): ?><span class="error"><?php echo $phoneErr; ?></span><?php endif; ?>
@@ -1366,7 +1368,7 @@ if($_SERVER["REQUEST_METHOD"]=="POST"){
                                     </div>
                                 </div>
 
-                                <div class="row">
+                                <div class="row" id="personalDetailsRow">
                                     <div class="col-md-3 form-group">
                                         <label>Place</label>
                                         <input type="text" name="place" class="form-control" value="<?php echo htmlspecialchars($_POST['place'] ?? ''); ?>" required>
@@ -1391,14 +1393,8 @@ if($_SERVER["REQUEST_METHOD"]=="POST"){
                                     <div class="col-md-3 form-group">
                                         <label for="guardian_phone">Guardian Phone</label>
                                         <div class="phone-control">
-                                            <div class="phone-country-select">
-                                                <select name="guardian_country_code" id="guardian_country_code" aria-label="Guardian phone country code" required>
-                                                    <?php foreach ($country_dial_codes as $dial_code => $country_label): ?>
-                                                        <option value="<?php echo htmlspecialchars($dial_code); ?>" <?php echo (($_POST['guardian_country_code'] ?? '+91') === $dial_code) ? 'selected' : ''; ?>><?php echo htmlspecialchars($country_label); ?></option>
-                                                    <?php endforeach; ?>
-                                                </select>
-                                            </div>
                                             <input type="tel" id="guardian_phone" name="guardian_phone" class="form-control" inputmode="numeric" maxlength="15" minlength="6" pattern="[0-9]{6,15}" placeholder="Guardian mobile number" value="<?php echo htmlspecialchars($_POST['guardian_phone'] ?? ''); ?>" required>
+                                            <input type="hidden" name="guardian_country_code" id="guardian_country_code" value="<?php echo htmlspecialchars($_POST['guardian_country_code'] ?? '+91'); ?>">
                                         </div>
                                         <span class="field-validation-message">Enter 6 to 15 digits after the selected country code.</span>
                                         <?php if($guardianPhoneErr): ?><span class="error"><?php echo $guardianPhoneErr; ?></span><?php endif; ?>
@@ -1422,7 +1418,7 @@ if($_SERVER["REQUEST_METHOD"]=="POST"){
                                         </div>
                                         <div class="form-group text-left mt-3">
                                             <label>Upload Payment Receipt</label>
-                                            <input type="file" name="payment_receipt" class="form-control-file" accept="application/pdf,image/*" required>
+                                            <input type="file" name="payment_receipt" class="form-control-file" accept="application/pdf,image/jpeg,image/png" required>
                                             <?php if($documentErr): ?><span class="error"><?php echo $documentErr; ?></span><?php endif; ?>
                                         </div>
                                     </div>
@@ -1430,9 +1426,9 @@ if($_SERVER["REQUEST_METHOD"]=="POST"){
 
                                 <h5 class="mb-4 pb-2" style="border-bottom: 2px solid #eee;"><i class="fa fa-upload theme-yellow mr-2"></i>Upload Documents</h5>
                                 <div class="form-group mb-4" id="generalRecommendationGroup">
-                                    <label>Recommendation Letter From HoD</label>
+                                    <label id="generalRecommendationLabel">Recommendation Letter From HoD</label>
                                     <div class="custom-file">
-                                        <input type="file" class="custom-file-input" name="recommendation" id="recFile">
+                                        <input type="file" class="custom-file-input" name="recommendation" id="recFile" accept="application/pdf,image/jpeg,image/png">
                                         <label class="custom-file-label" for="recFile">Choose file...</label>
                                     </div>
                                 </div>
@@ -1447,29 +1443,29 @@ if($_SERVER["REQUEST_METHOD"]=="POST"){
                                 <div id="specialDocuments" class="mb-4" style="display:none;">
                                     <div id="appointmentDocument" class="form-group">
                                         <label>Appointment Order Copy (Contract Staff)</label>
-                                        <input type="file" name="appointment_order" class="form-control-file" accept="application/pdf,image/*">
+                                        <input type="file" name="appointment_order" class="form-control-file" accept="application/pdf,image/jpeg,image/png">
                                     </div>
                                     <div id="graduateDocument" class="form-group">
                                         <label>Gazetted Officer / University Staff Recommendation</label>
-                                        <input type="file" name="graduate_recommendation" class="form-control-file" accept="application/pdf,image/*">
+                                        <input type="file" name="graduate_recommendation" class="form-control-file" accept="application/pdf,image/jpeg,image/png">
                                     </div>
                                     <div id="researchDocuments" class="form-group">
                                         <label>Principal Recommendation Letter</label>
-                                        <input type="file" name="principal_recommendation" class="form-control-file" accept="application/pdf,image/*">
+                                        <input type="file" name="principal_recommendation" class="form-control-file" accept="application/pdf,image/jpeg,image/png">
                                         <label class="mt-3">Guide Recommendation Letter</label>
-                                        <input type="file" name="guide_recommendation" class="form-control-file" accept="application/pdf,image/*">
+                                        <input type="file" name="guide_recommendation" class="form-control-file" accept="application/pdf,image/jpeg,image/png">
                                     </div>
                                     <div id="nonTeachingDocument" class="form-group">
                                         <label>DR/AR Recommendation Letter</label>
-                                        <input type="file" name="dr_ar_recommendation" class="form-control-file" accept="application/pdf,image/*">
+                                        <input type="file" name="dr_ar_recommendation" class="form-control-file" accept="application/pdf,image/jpeg,image/png">
                                     </div>
                                     <div id="daspDocument" class="form-group">
                                         <label>DASP Recommendation Letter</label>
-                                        <input type="file" name="dasp_recommendation" class="form-control-file" accept="application/pdf,image/*">
+                                        <input type="file" name="dasp_recommendation" class="form-control-file" accept="application/pdf,image/jpeg,image/png">
                                     </div>
                                 </div>
 
-                                <div class="row mb-4">
+                                <div class="row mb-4" id="personalDocumentsRow">
                                     <div class="col-md-6 form-group">
                                         <label>Passport Size Photo (jpeg/png)</label>
                                         <div class="custom-file">
@@ -1482,7 +1478,7 @@ if($_SERVER["REQUEST_METHOD"]=="POST"){
                                     <div class="col-md-6 form-group">
                                         <label>Signature</label>
                                         <div class="custom-file">
-                                            <input type="file" class="custom-file-input" name="signature" id="sigFile" accept="image/*" required>
+                                            <input type="file" class="custom-file-input" name="signature" id="sigFile" accept="image/jpeg,image/png" required>
                                             <label class="custom-file-label" for="sigFile">Choose signature...</label>
                                         </div>
                                         <?php if($signatureErr): ?><span class="error"><?php echo $signatureErr; ?></span><?php endif; ?>
@@ -1521,21 +1517,19 @@ if($_SERVER["REQUEST_METHOD"]=="POST"){
     </div>
 </section>
 
-<div class="success-popup-overlay" id="successPopup">
-    <div class="success-popup-modal">
+<div class="success-popup-overlay" id="successPopup" role="dialog" aria-modal="true" aria-labelledby="successPopupTitle" aria-hidden="true">
+    <div class="success-popup-modal" tabindex="-1">
         <div class="success-popup-content">
             <div class="success-popup-icon">
                 <i class="fa fa-check"></i>
             </div>
-            <h3 class="success-popup-title"><?php echo htmlspecialchars($success_popup_title); ?></h3>
+            <h3 class="success-popup-title" id="successPopupTitle"><?php echo htmlspecialchars($success_popup_title); ?></h3>
             <p class="success-popup-message"><?php echo htmlspecialchars($success_popup_message); ?></p>
             <?php if ($submitted_application_id > 0): ?>
                 <a href="membership_status.php?membership_reference=<?php echo $submitted_application_id; ?>" class="btn btn-theme-yellow btn-sm mb-2">Check Application Status</a>
             <?php endif; ?>
             <p class="success-popup-subtext">Keep the application ID and use it with your date of birth to check status.</p>
-            <div class="success-popup-progress">
-                <div class="success-popup-progress-bar"></div>
-            </div>
+            <button type="button" class="btn btn-theme-yellow btn-sm" id="successPopupClose">OK</button>
         </div>
     </div>
 </div>
@@ -1603,6 +1597,7 @@ function showSelectedMembershipForm(type) {
 
 function updateMembershipFields(type) {
     var graduate = type === "Graduate Membership";
+    var institutional = type === "Institutional Membership";
     var departmentGroup = document.getElementById("departmentGroup");
     var universityGroup = document.getElementById("universityGroup");
     var institutionalGroup = document.getElementById("institutionalAddressGroup");
@@ -1612,21 +1607,38 @@ function updateMembershipFields(type) {
     var category = type;
     var categoryDisplay = document.getElementById("membershipCategoryDisplay");
     var detailsTitle = document.getElementById("membershipDetailsTitle");
+    var personalGroups = ["personalIdentityRow", "academicFieldsRow", "personalDetailsRow", "purposeGroup", "personalDocumentsRow"];
 
     if (categoryDisplay) categoryDisplay.value = type;
     if (detailsTitle) detailsTitle.textContent = type ? type + " Details" : "Membership Details";
 
-    if (departmentGroup) departmentGroup.style.display = graduate ? "none" : "block";
+    if (departmentGroup) departmentGroup.style.display = graduate || institutional ? "none" : "block";
+    var otherDepartmentBox = document.getElementById("otherDepartmentBox");
+    if (otherDepartmentBox) {
+        otherDepartmentBox.style.display = institutional ? "none" : (document.getElementById("department") && document.getElementById("department").value === "others" ? "block" : "none");
+        otherDepartmentBox.querySelectorAll("input").forEach(function(input) { input.disabled = institutional || !document.getElementById("department") || document.getElementById("department").value !== "others"; });
+    }
     if (universityGroup) universityGroup.style.display = graduate ? "block" : "none";
-    if (institutionalGroup) institutionalGroup.style.display = graduate ? "none" : "flex";
+    if (institutionalGroup) institutionalGroup.style.display = institutional ? "flex" : (graduate ? "none" : "flex");
+    var communicationGroup = document.getElementById("communicationAddressGroup");
+    if (communicationGroup) communicationGroup.style.display = institutional || graduate ? "none" : "block";
     if (facultyOptions) facultyOptions.style.display = category === "Faculty Membership" ? "block" : "none";
     if (durationGroup) durationGroup.style.display = category === "DASP Membership" ? "block" : "none";
     if (specialDocuments) specialDocuments.style.display = "block";
-    if (departmentGroup) departmentGroup.querySelectorAll('input, select, textarea').forEach(function(input) { input.disabled = graduate; });
+    if (departmentGroup) departmentGroup.querySelectorAll('input, select, textarea').forEach(function(input) { input.disabled = graduate || institutional; });
     if (universityGroup) universityGroup.querySelectorAll('input, select, textarea').forEach(function(input) { input.disabled = !graduate; });
     if (institutionalGroup) institutionalGroup.querySelectorAll('input, select, textarea').forEach(function(input) { input.disabled = graduate; });
     if (facultyOptions) facultyOptions.querySelectorAll('input, select, textarea').forEach(function(input) { input.disabled = category !== "Faculty Membership"; });
     if (durationGroup) durationGroup.querySelectorAll('input, select, textarea').forEach(function(input) { input.disabled = category !== "DASP Membership"; });
+    personalGroups.forEach(function (id) {
+        var group = document.getElementById(id);
+        if (!group) return;
+        group.style.display = institutional ? "none" : "";
+        group.querySelectorAll("input, select, textarea").forEach(function (input) {
+            input.disabled = institutional;
+        });
+    });
+    if (!institutional) toggleRequired(document.getElementById("permanentForm"), true);
     document.querySelectorAll("#specialDocuments input").forEach(function(input) {
         input.removeAttribute("required");
         input.disabled = true;
@@ -1640,11 +1652,38 @@ function updateMembershipFields(type) {
     if (durationInput) durationInput.required = category === "DASP Membership";
     var facultyStatus = document.querySelector("select[name='faculty_status']");
     if (facultyStatus) facultyStatus.required = category === "Faculty Membership";
-    if (!graduate) {
+    if (!graduate && !institutional) {
         document.querySelectorAll("#institutionalAddressGroup textarea").forEach(function(input) {
             input.required = true;
         });
     }
+    if (institutional) {
+        var institutionAddress = document.querySelector("#institutionalAddressGroup textarea[name='institutional_address']");
+        if (institutionAddress) institutionAddress.required = true;
+    }
+    var generalRecommendation = document.querySelector("input[name='recommendation']");
+    if (generalRecommendation) generalRecommendation.required = true;
+    if (institutional) {
+        personalGroups.forEach(function (id) {
+            var group = document.getElementById(id);
+            if (!group) return;
+            group.querySelectorAll("input, select, textarea").forEach(function (input) {
+                input.removeAttribute("required");
+            });
+        });
+    }
+    var houseGroup = document.getElementById("permanentHouseGroup");
+    if (houseGroup) {
+        houseGroup.style.display = institutional ? "none" : "block";
+        houseGroup.querySelectorAll("input").forEach(function (input) {
+            input.disabled = institutional;
+            input.required = !institutional;
+        });
+    }
+    var recommendationLabel = document.getElementById("generalRecommendationLabel");
+    if (recommendationLabel) recommendationLabel.textContent = institutional ? "Recommendation Letter From Principal" : "Recommendation Letter From HoD";
+    var nameInput = document.querySelector("input[name='name']");
+    if (nameInput && nameInput.previousElementSibling) nameInput.previousElementSibling.textContent = institutional ? "Name of Institution" : "Name (in Capital Letters)";
 
     ["appointmentDocument", "graduateDocument", "researchDocuments", "nonTeachingDocument", "daspDocument"].forEach(function(id) {
         var element = document.getElementById(id);
@@ -1688,7 +1727,8 @@ function toggleOtherDepartment() {
     var dept = document.getElementById("department").value;
     var otherBox = document.getElementById("otherDepartmentBox");
     var otherInput = document.querySelector("input[name='other_department']");
-    if (dept === "Others") {
+    var type = document.getElementById("membershipType").value;
+    if (dept === "others" && type !== "Institutional Membership" && type !== "Graduate Membership") {
         otherBox.style.display = "block";
         otherInput.setAttribute('required', 'required');
         otherInput.disabled = false;
@@ -1708,10 +1748,9 @@ function showSuccessPopupAndRefresh() {
     }
 
     successPopup.classList.add('show');
-
-    window.setTimeout(function () {
-        window.location.replace('membership_form.php');
-    }, 8000);
+    successPopup.setAttribute('aria-hidden', 'false');
+    var modal = successPopup.querySelector('.success-popup-modal');
+    if (modal) modal.focus();
 }
 
 document.addEventListener('DOMContentLoaded', function () {
@@ -1737,6 +1776,16 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     showSuccessPopupAndRefresh();
+
+    var successClose = document.getElementById('successPopupClose');
+    if (successClose) {
+        successClose.addEventListener('click', function () {
+            var popup = document.getElementById('successPopup');
+            popup.classList.remove('show');
+            popup.setAttribute('aria-hidden', 'true');
+            history.replaceState({}, document.title, 'membership_form.php');
+        });
+    }
 
     var requiredFields = document.querySelectorAll('form [required]');
     requiredFields.forEach(function (field) {
@@ -1769,6 +1818,22 @@ document.addEventListener('DOMContentLoaded', function () {
         { input: document.getElementById('phone'), country: document.getElementById('country_code') },
         { input: document.getElementById('guardian_phone'), country: document.getElementById('guardian_country_code') }
     ];
+    var phoneInstances = [];
+    phoneConfigurations.forEach(function (config) {
+        if (!config.input || !window.intlTelInput) return;
+        var instance = window.intlTelInput(config.input, {
+            initialCountry: 'in',
+            separateDialCode: true,
+            preferredCountries: ['in', 'us', 'gb', 'ae'],
+            utilsScript: 'https://cdn.jsdelivr.net/npm/intl-tel-input@18.1.1/build/js/utils.js'
+        });
+        phoneInstances.push({ config: config, instance: instance });
+        config.country.value = '+' + instance.getSelectedCountryData().dialCode;
+        config.input.addEventListener('countrychange', function () {
+            config.country.value = '+' + instance.getSelectedCountryData().dialCode;
+            config.input.setCustomValidity('');
+        });
+    });
 
     function validateLocalPhone(input) {
         var digitsOnly = input.value.replace(/\D/g, '').slice(0, 15);
@@ -1792,17 +1857,226 @@ document.addEventListener('DOMContentLoaded', function () {
 
     var membershipForm = document.getElementById('membershipApplicationForm');
     if (membershipForm) {
+        var temporaryForm = document.getElementById('temporaryForm');
+        var tempRules = {
+            temp_name: function (value) {
+                if (!value.trim()) return 'Name is required';
+                return /^[\p{L}][\p{L} .'-]{1,149}$/u.test(value.trim()) ? '' : 'Enter a valid name using letters and name characters only';
+            },
+            temp_dob: function (value) {
+                if (!value) return 'Date of birth is required';
+                var date = new Date(value + 'T00:00:00');
+                var today = new Date(); today.setHours(0, 0, 0, 0);
+                return isNaN(date.getTime()) || date > today ? 'Date of birth cannot be in the future' : '';
+            },
+            temp_gender: function (value) { return value ? '' : 'Please select a gender'; },
+            temp_category: function (value) { return value ? '' : 'Please select a category'; },
+            temp_course: function (value) { return value.trim() ? '' : 'Designation / course is required'; },
+            temp_institution: function (value) { return value.trim() ? '' : 'Institution is required'; },
+            temp_phone: function (value) {
+                var digits = value.replace(/\D/g, '');
+                var code = document.getElementById('temp_country_code').value;
+                if (!digits) return 'Telephone number is required';
+                if (code === '+91') return /^[6-9]\d{9}$/.test(digits) ? '' : 'Please enter a valid 10-digit Indian mobile number';
+                return /^\d{6,15}$/.test(digits) ? '' : 'Phone number must contain 6 to 15 digits';
+            },
+            temp_email: function (value) { return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value.trim()) ? '' : 'Please enter a valid email address'; },
+            temp_address: function (value) { return value.trim().length >= 10 ? '' : (value.trim() ? 'Residential address must be at least 10 characters' : 'Residential address is required'); },
+            temp_purpose: function (value) { return value.trim() ? '' : 'Purpose of membership is required'; },
+            temp_transaction_id: function (value) { return /^[A-Za-z0-9][A-Za-z0-9._-]{5,99}$/.test(value.trim()) ? '' : (value.trim() ? 'Enter a valid transaction ID (6–100 letters, numbers, . _ or -)' : 'Transaction ID is required'); },
+            temp_declaration: function (_, field) { return field.checked ? '' : 'You must accept the declaration'; }
+        };
+        var uppercaseTempFields = ['temp_name', 'temp_course', 'temp_institution', 'temp_address'];
+
+        function setTemporaryFieldState(field, message, showFeedback) {
+            var error = document.getElementById(field.id + '_error');
+            field.setCustomValidity(message);
+            field.setAttribute('aria-invalid', message ? 'true' : 'false');
+            field.classList.toggle('is-invalid', !!message && showFeedback);
+            field.classList.toggle('is-valid', !message && showFeedback && field.type !== 'checkbox');
+            if (error) error.textContent = showFeedback ? message : '';
+            if (field.id === 'temp_phone') {
+                var control = field.closest('.phone-control');
+                if (control) control.classList.toggle('is-invalid', !!message && showFeedback);
+            }
+            return !message;
+        }
+
+        function validateTemporaryField(field, showFeedback) {
+            if (!field || field.disabled || !tempRules[field.id]) return true;
+            if (uppercaseTempFields.indexOf(field.id) !== -1) field.value = field.value.toUpperCase();
+            if (field.id === 'temp_phone') field.value = field.value.replace(/\D/g, '').slice(0, 15);
+            return setTemporaryFieldState(field, tempRules[field.id](field.value, field), showFeedback);
+        }
+
+        function validateTemporaryForm(force) {
+            var valid = true;
+            Object.keys(tempRules).forEach(function (id) {
+                var field = document.getElementById(id);
+                if (field && !validateTemporaryField(field, force || field.dataset.touched === 'true')) valid = false;
+            });
+            return valid;
+        }
+
+        var uppercasePermanentFields = ['name', 'qualification', 'course', 'department', 'other_department',
+            'university', 'institutional_address', 'communication_address', 'permanent_house_name',
+            'permanent_place', 'permanent_district', 'place', 'guardian'];
+        uppercasePermanentFields.forEach(function (name) {
+            var input = membershipForm.querySelector("[name='" + name + "']");
+            if (!input) return;
+            input.addEventListener('input', function () {
+                var start = input.selectionStart;
+                input.value = input.value.toUpperCase();
+                if (typeof start === 'number') input.setSelectionRange(start, start);
+                if (input.dataset.touched === 'true') validatePermanentField(input, true);
+            });
+        });
+
+        function permanentErrorElement(field) {
+            var error = field.parentNode.querySelector('.client-field-error');
+            if (!error) {
+                error = document.createElement('span');
+                error.className = 'field-error client-field-error';
+                error.setAttribute('role', 'alert');
+                field.parentNode.appendChild(error);
+            }
+            return error;
+        }
+
+        function validatePermanentField(field, showFeedback) {
+            if (!field || field.disabled) return true;
+            var type = document.getElementById('membershipType').value;
+            var institutional = type === 'Institutional Membership';
+            var value = (field.value || '').trim();
+            var message = '';
+            if (field.required && !value && field.type !== 'file' && field.type !== 'checkbox') message = 'This field is required.';
+            if (!message && field.type === 'checkbox' && field.required && !field.checked) message = 'Please accept the declaration before submitting your application.';
+            if (!message && field.type === 'file' && field.required && (!field.files || !field.files.length)) message = 'Please upload the required document.';
+            if (!message && field.name === 'name') {
+                message = institutional
+                    ? (value.length < 2 ? 'Institution name must be at least 2 characters.' : '')
+                    : (/^[\p{L}][\p{L} .'-]{1,149}$/u.test(value) ? '' : 'Enter a valid name using letters and name characters only.');
+            }
+            if (!message && field.name === 'dob' && value) {
+                var dob = new Date(value + 'T00:00:00');
+                var today = new Date(); today.setHours(0, 0, 0, 0);
+                if (isNaN(dob.getTime()) || dob > today) message = 'Date of birth cannot be in the future.';
+            }
+            if (!message && field.name === 'permanent_pincode' && value && !/^\d{6}$/.test(value)) message = 'PIN code must be 6 digits.';
+            if (!message && (field.name === 'phone' || field.name === 'guardian_phone') && value) {
+                var phoneDigits = value.replace(/\D/g, '');
+                var phoneCode = document.getElementById(field.name === 'phone' ? 'country_code' : 'guardian_country_code').value;
+                message = phoneCode === '+91'
+                    ? (/^[6-9]\d{9}$/.test(phoneDigits) ? '' : 'Enter a valid 10-digit Indian mobile number.')
+                    : (/^\d{6,15}$/.test(phoneDigits) ? '' : 'Phone number must contain 6 to 15 digits.');
+            }
+            if (!message && field.name === 'email' && value && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value)) message = 'Please enter a valid email address.';
+            if (!message && field.name === 'transaction_id' && value && !/^[A-Za-z0-9][A-Za-z0-9._-]{5,99}$/.test(value)) message = 'Enter a valid transaction ID.';
+            if (!message && field.name === 'transaction_date' && value) {
+                var paymentDate = new Date(value + 'T00:00:00');
+                var paymentToday = new Date(); paymentToday.setHours(0, 0, 0, 0);
+                if (isNaN(paymentDate.getTime()) || paymentDate > paymentToday) message = 'Transaction date cannot be in the future.';
+            }
+            field.setCustomValidity(message);
+            field.setAttribute('aria-invalid', message ? 'true' : 'false');
+            field.classList.toggle('is-invalid', !!message && showFeedback);
+            var error = permanentErrorElement(field);
+            error.textContent = showFeedback ? message : '';
+            return !message;
+        }
+
+        function validatePermanentForm(force) {
+            var valid = true;
+            membershipForm.querySelectorAll('#permanentForm input, #permanentForm select, #permanentForm textarea').forEach(function (field) {
+                if (!field.disabled && (force || field.dataset.touched === 'true') && !validatePermanentField(field, true)) valid = false;
+            });
+            return valid;
+        }
+
+        Object.keys(tempRules).forEach(function (id) {
+            var field = document.getElementById(id);
+            if (!field) return;
+            field.addEventListener('blur', function () { field.dataset.touched = 'true'; validateTemporaryField(field, true); });
+            field.addEventListener(field.type === 'checkbox' || field.tagName === 'SELECT' ? 'change' : 'input', function () {
+                if (field.type === 'checkbox' || field.tagName === 'SELECT') field.dataset.touched = 'true';
+                if (field.dataset.touched === 'true') validateTemporaryField(field, true);
+            });
+
+            membershipForm.querySelectorAll('#permanentForm input, #permanentForm select, #permanentForm textarea').forEach(function (field) {
+                field.addEventListener('blur', function () {
+                    field.dataset.touched = 'true';
+                    validatePermanentField(field, true);
+                });
+                field.addEventListener(field.type === 'checkbox' || field.tagName === 'SELECT' || field.type === 'file' ? 'change' : 'input', function () {
+                    if (field.type === 'checkbox' || field.tagName === 'SELECT' || field.type === 'file') field.dataset.touched = 'true';
+                    if (field.dataset.touched === 'true') validatePermanentField(field, true);
+                });
+            });
+            var existingError = document.getElementById(id + '_error');
+            if (existingError && existingError.textContent.trim()) {
+                field.dataset.touched = 'true';
+                field.classList.add('is-invalid');
+                field.setAttribute('aria-invalid', 'true');
+            }
+        });
+
+        function showSubmissionError() {
+            var notice = membershipForm.querySelector('.membership-form-alert');
+            if (!notice) {
+                notice = document.createElement('div');
+                notice.className = 'alert alert-danger membership-form-alert';
+                notice.setAttribute('role', 'alert');
+                membershipForm.insertBefore(notice, membershipForm.firstChild.nextSibling);
+            }
+            notice.textContent = 'Please correct the highlighted fields before submitting your application.';
+        }
+
+        document.querySelectorAll('input[type="file"]').forEach(function (input) {
+            input.addEventListener('change', function () {
+                var file = input.files && input.files[0];
+                var label = input.nextElementSibling && input.nextElementSibling.classList.contains('custom-file-label') ? input.nextElementSibling : null;
+                var meta = input.parentNode.querySelector('.file-selection-meta');
+                if (!meta) {
+                    meta = document.createElement('div');
+                    meta.className = 'file-selection-meta';
+                    input.parentNode.appendChild(meta);
+                }
+                if (!file) { meta.textContent = ''; if (label) label.textContent = 'Choose file...'; input.setCustomValidity(''); return; }
+                var validType = ['image/jpeg', 'image/png', 'application/pdf'].indexOf(file.type) !== -1;
+                var validSize = file.size <= 5 * 1024 * 1024;
+                if (!validType || !validSize) {
+                    input.setCustomValidity(!validType ? 'Use a PDF, JPG, or PNG file.' : 'The file must not exceed 5 MB.');
+                    meta.textContent = input.validationMessage;
+                    input.classList.add('is-invalid');
+                    return;
+                }
+                input.setCustomValidity(''); input.classList.remove('is-invalid');
+                if (label) label.textContent = file.name;
+                meta.textContent = file.name + ' (' + (file.size / 1024 / 1024).toFixed(2) + ' MB) ';
+                var remove = document.createElement('button');
+                remove.type = 'button'; remove.className = 'btn btn-link btn-sm'; remove.textContent = 'Remove';
+                remove.addEventListener('click', function () { input.value = ''; input.dispatchEvent(new Event('change')); });
+                meta.appendChild(remove);
+            });
+        });
+
         membershipForm.addEventListener('submit', function (event) {
             phoneConfigurations.forEach(function (config) {
                 if (config.input && !config.input.disabled) validateLocalPhone(config.input);
             });
 
             membershipForm.classList.add('was-validated');
-            if (!membershipForm.checkValidity()) {
+            var isTemporary = temporaryForm && !temporaryForm.hidden;
+            var valid = isTemporary ? validateTemporaryForm(true) : validatePermanentForm(true);
+            if (!valid || !membershipForm.checkValidity()) {
                 event.preventDefault();
+                showSubmissionError();
                 var firstInvalid = membershipForm.querySelector(':invalid');
-                if (firstInvalid) firstInvalid.focus();
+                if (firstInvalid) { firstInvalid.scrollIntoView({ behavior: 'smooth', block: 'center' }); firstInvalid.focus(); }
+                return;
             }
+            var button = membershipForm.querySelector('[data-submit-button]');
+            if (button) { button.disabled = true; button.setAttribute('aria-busy', 'true'); button.querySelector('.submit-label').textContent = 'Submitting…'; }
         });
     }
 

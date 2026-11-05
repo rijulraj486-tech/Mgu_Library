@@ -125,7 +125,7 @@ $page_data = get_page_content('contact');
                     <div class="contact-info-icon"><i class="fa fa-home"></i></div>
                     <div class="contact-info-details">
                         <h5>Mahatma Gandhi University Library</h5>
-                        <p>Priyadarsini Hills Post, Athirampuzha, Kerala 686560</p>
+                        <p>Priyadarsini Hills Post, Athirampuzha, Kerala, India 686560</p>
                     </div>
                 </div>
                 <div class="contact-info-card">

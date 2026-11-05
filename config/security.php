@@ -26,6 +26,27 @@ if (!function_exists('mgu_require_form_csrf')) {
     }
 }
 
+if (!function_exists('mgu_membership_submission_allowed')) {
+    /** Lightweight per-session rate limit for public membership submissions. */
+    function mgu_membership_submission_allowed(): bool
+    {
+        mgu_require_session();
+        $now = time();
+        $window = 15 * 60;
+        $attempts = array_values(array_filter(
+            $_SESSION['mgu_membership_submission_attempts'] ?? [],
+            static fn ($time): bool => is_int($time) && $time > $now - $window
+        ));
+        if (count($attempts) >= 5) {
+            $_SESSION['mgu_membership_submission_attempts'] = $attempts;
+            return false;
+        }
+        $attempts[] = $now;
+        $_SESSION['mgu_membership_submission_attempts'] = $attempts;
+        return true;
+    }
+}
+
 if (!function_exists('mgu_sanitize_rich_html')) {
     /**
      * The CMS stores formatted HTML. Keep a deliberately small allow-list so

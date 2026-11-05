@@ -140,7 +140,7 @@ $status = $_GET['status'] ?? '';
                 <div class="form-group">
                     <label>Cover Image</label>
                     <input type="file" name="cover_image" class="form-control-file" accept="image/*" required>
-                    <small class="form-text text-muted">Only add images up to 2 MB in size.</small>
+                    <small class="form-text text-muted">Only add images up to 500 KB in size.</small>
                 </div>
                 <button type="submit" name="add_album" class="btn btn-success">
                     <i class="fas fa-plus mr-1"></i> Create Album
@@ -227,7 +227,7 @@ $status = $_GET['status'] ?? '';
                     <div class="form-group mb-0">
                         <label>Select Images</label>
                         <input type="file" name="image[]" class="form-control-file" accept="image/*" multiple required>
-                        <small class="form-text text-muted">You can select multiple images at once. Only add images up to 2 MB in size each.</small>
+                        <small class="form-text text-muted">You can select multiple images at once. Only add images up to 500 KB in size each.</small>
                     </div>
                     <button type="submit" name="add_image" class="btn btn-success mt-3" <?php echo empty($albums) ? 'disabled' : ''; ?>>
                         <i class="fas fa-upload mr-1"></i> Upload Images

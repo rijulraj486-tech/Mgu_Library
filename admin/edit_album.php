@@ -67,7 +67,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <label>Current Cover Image</label><br>
             <img src="../<?php echo htmlspecialchars($album['cover_image']); ?>" width="200" class="mb-2" style="border-radius:6px;">
             <input type="file" name="cover_image" class="form-control-file" accept="image/*">
-            <small class="form-text text-muted">Only add images up to 2 MB in size.</small>
+            <small class="form-text text-muted">Only add images up to 500 KB in size.</small>
         </div>
 
         <button type="submit" class="btn btn-success">Update Album</button>

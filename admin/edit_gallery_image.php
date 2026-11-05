@@ -75,7 +75,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <label>Current Image</label><br>
             <img src="../<?php echo htmlspecialchars($image['image_path']); ?>" width="200" class="mb-3" style="border-radius:5px;">
             <input type="file" name="image" class="form-control-file" accept="image/*">
-            <small class="form-text text-muted">Only add images up to 2 MB in size.</small>
+            <small class="form-text text-muted">Only add images up to 500 KB in size.</small>
         </div>
 
         <button type="submit" class="btn btn-success">Update Image</button>

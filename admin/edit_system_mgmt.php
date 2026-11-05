@@ -42,7 +42,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_system'])) {
     if (isset($_FILES['image']) && ($_FILES['image']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
         $filename = mgu_upload_image_file($_FILES['image'], dirname(__DIR__) . '/img/');
         if ($filename === false || $filename === '') {
-            $form_errors[] = 'Please upload a valid JPG, PNG, GIF, or WEBP image (maximum 2 MB).';
+            $form_errors[] = 'Please upload a valid JPG, PNG, GIF, or WEBP image (maximum 500 KB).';
         } else {
                 if (!empty($system['image'])) {
                     $old_image = dirname(__DIR__) . '/' . ltrim($system['image'], '/');

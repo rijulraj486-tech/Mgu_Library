@@ -96,7 +96,7 @@ function new_arrivals_upload_cover(?array $file)
         return '';
     }
     $directory = dirname(__DIR__) . '/img/new-arrivals';
-    $filename = mgu_upload_image_file($file, $directory, 2 * 1024 * 1024);
+    $filename = mgu_upload_image_file($file, $directory);
     if ($filename === false || $filename === '') {
         return false;
     }

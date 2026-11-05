@@ -2,7 +2,11 @@
 require_once __DIR__ . '/password_reset_common.php';
 
 password_reset_csrf_token();
-ensure_admin_password_reset_tokens_table($pdo);
+try {
+    ensure_admin_password_reset_tokens_table($pdo);
+} catch (PDOException $exception) {
+    error_log('Admin password reset schema check failed: ' . $exception->getMessage());
+}
 prune_admin_password_reset_tokens($pdo);
 
 $error = '';

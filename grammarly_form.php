@@ -5,7 +5,11 @@ require_once __DIR__ . '/config/grammarly_applications.php';
 require_once __DIR__ . '/config/security.php';
 require_once __DIR__ . '/config/upload_helper.php';
 
-ensure_grammarly_applications_table($pdo);
+try {
+    ensure_grammarly_applications_table($pdo);
+} catch (PDOException $exception) {
+    error_log('Grammarly application schema check failed: ' . $exception->getMessage());
+}
 
 $success = false;
 $message = $_SESSION['grammarly_form_flash'] ?? '';
@@ -45,7 +49,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     if ($form['department'] === '') {
         $errors['department'] = 'Required';
-    } elseif ($form['department'] === 'Others' && $form['other_department'] === '') {
+    } elseif ($form['department'] === 'others' && $form['other_department'] === '') {
         $errors['other_department'] = 'Specify department';
     }
     if ($form['institution'] === '') {
@@ -63,8 +67,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors['phone'] = 'Mobile required';
     } elseif ($form['phone'] === '' || !preg_match('/^\+[1-9][0-9]{5,17}$/', $form['phone'])) {
         $errors['phone'] = 'Enter a valid mobile number with country code';
-    } elseif (($form['phone_verified'] ?? '0') !== '1' || ($form['verified_phone'] ?? '') !== $form['phone']) {
-        $errors['phone'] = 'Please verify the mobile number';
     }
     if ($form['membership'] === '') {
         $errors['membership'] = 'Required';
@@ -79,13 +81,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $image_types = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
     $document_types = $image_types + ['application/pdf' => 'pdf'];
     if (empty($errors['signature']) && !mgu_uploaded_file_is_allowed($_FILES['signature'], $image_types)) {
-        $errors['signature'] = 'Use a JPG, PNG, or WEBP file up to 5 MB.';
+        $errors['signature'] = 'Use a JPG, PNG, or WEBP file up to 500 KB.';
     }
     if (empty($errors['recommend']) && !mgu_uploaded_file_is_allowed($_FILES['recommend'], $document_types)) {
-        $errors['recommend'] = 'Use a PDF, JPG, PNG, or WEBP file up to 5 MB.';
+        $errors['recommend'] = 'Use a PDF, JPG, PNG, or WEBP file up to 500 KB.';
     }
 
-    $department_value = $form['department'] === 'Others' ? $form['other_department'] : $form['department'];
+    $department_value = $form['department'] === 'others' ? $form['other_department'] : $form['department'];
     $programme_value = $form['programme'] === 'Others' ? $form['other_programme'] : $form['programme'];
 
     if (empty($errors)) {
@@ -94,8 +96,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             mkdir($upload_dir, 0750, true);
         }
 
-        $signature_name = mgu_upload_file($_FILES['signature'], $upload_dir, $image_types);
-        $recommend_name = mgu_upload_file($_FILES['recommend'], $upload_dir, $document_types);
+        $signature_name = mgu_upload_private_file($_FILES['signature'], $upload_dir, $image_types);
+        $recommend_name = mgu_upload_private_file($_FILES['recommend'], $upload_dir, $document_types);
         if ($signature_name !== false && $signature_name !== '') {
             $signature_name = 'private/grammarly/' . $signature_name;
         }
@@ -140,6 +142,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 ?>
+
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/intl-tel-input@18.1.1/build/css/intlTelInput.css">
+<script src="https://cdn.jsdelivr.net/npm/intl-tel-input@18.1.1/build/js/intlTelInput.min.js"></script>
 
 <section class="banner-area relative" id="home">
     <div class="overlay overlay-bg"></div>
@@ -231,61 +236,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     transform: scale(1.03);
 }
 
-.phone-field-shell {
-    display: flex;
-    align-items: stretch;
-    width: 100%;
-    border: 1px solid #ccc;
-    border-radius: 8px;
-    overflow: hidden;
-    background: #fff;
-}
+.phone-field-shell { width: 100%; }
+.phone-field-shell .iti { display: block; width: 100%; }
+.phone-field-shell > select { display: none !important; }
+body .iti:has(> #phone) { display: none !important; }
 
 .phone-field-shell select,
 .phone-field-shell input {
     height: 48px;
 }
 
-.phone-field-shell select {
-    width: 130px;
-    min-width: 130px;
-    border: 0;
-    border-right: 1px solid #ccc;
-    border-radius: 0;
-    background: #f4f4f4;
-    font-weight: 600;
-    padding: 0 10px;
-    outline: none;
-    box-shadow: none;
-}
-
 .phone-field-shell input {
-    flex: 1;
-    border: 0 !important;
-    border-radius: 0;
-    box-shadow: none !important;
-}
-
-.phone-field-shell:focus-within {
-    border-color: #1a73e8;
-    box-shadow: 0 0 5px rgba(26, 115, 232, 0.3);
-}
-
-@media (max-width: 575px) {
-    .phone-field-shell {
-        flex-direction: column;
-    }
-
-    .phone-field-shell select {
-        width: 100%;
-        min-width: 100%;
-        border-right: 1px solid #ccc;
-        border-bottom: 1px solid #ccc;
-    }
-
-    .phone-field-shell input {
-        border-radius: 0;
-    }
+width: 100%;
 }
 
 .note {
@@ -340,12 +302,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 </div>
 
                 <div class="field">
-                    <label>Department *</label>
+                    <label>University Department/School *</label>
                     <select name="department" id="dept" onchange="toggleDept()" required>
                         <option value="">Select</option>
-                        <option value="School of Computer Sciences" <?php echo $form['department'] === 'School of Computer Sciences' ? 'selected' : ''; ?>>School of Computer Sciences</option>
-                        <option value="School of Data Analytics" <?php echo $form['department'] === 'School of Data Analytics' ? 'selected' : ''; ?>>School of Data Analytics</option>
-                        <option value="Others" <?php echo $form['department'] === 'Others' ? 'selected' : ''; ?>>Others</option>
+                        <?php
+                        $quillbot_departments = [
+                            "School of Behavioural Sciences", "School of Biosciences", "School of Chemical Sciences",
+                            "School of Computer Sciences", "School of Distance Education", "School of Environmental Sciences",
+                            "School of Gandhian Thought and Development Studies", "School of International Relations and Politics",
+                            "School of Indian Legal Thought", "School of Letters", "School of Management and Business Studies",
+                            "School of Pure and Applied Physics", "School of Pedagogical Sciences", "School of Social Sciences",
+                            "School of Tourism Studies", "School of Physical Education and Sports Sciences",
+                            "Department of Lifelong Learning and Extension", "Department of Printing and Publishing",
+                            "School of Mathematics and Statistics", "School of Artificial Intelligence and Robotics",
+                            "School of Energy Materials", "School of Food Science and Technology", "School of Data Analytics",
+                            "School of Gender Studies", "School of Polymer Science and Technology", "Department of Geology",
+                            "K. N. Raj School of Economics", "Institute for Integrated Programmes and Research in Basic Sciences",
+                            "Institute for Multidisciplinary Programmes in Social Sciences", "others"
+                        ];
+                        foreach ($quillbot_departments as $department_option):
+                        ?>
+                            <option value="<?php echo htmlspecialchars($department_option); ?>" <?php echo $form['department'] === $department_option ? 'selected' : ''; ?>><?php echo htmlspecialchars($department_option); ?></option>
+                        <?php endforeach; ?>
                     </select>
                     <span class="error"><?php echo htmlspecialchars($errors['department'] ?? ''); ?></span>
                 </div>
@@ -387,20 +365,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 <div class="field">
                     <label>Mobile Number *</label>
-                    <input type="hidden" id="phone_verified" name="phone_verified" value="<?php echo htmlspecialchars($form['phone_verified']); ?>">
-                    <input type="hidden" id="verified_phone" name="verified_phone" value="<?php echo htmlspecialchars($form['verified_phone']); ?>">
                     <input type="hidden" id="phone" name="phone" value="<?php echo htmlspecialchars($form['phone']); ?>">
                     <input type="hidden" id="phone_country_code" name="phone_country_code" value="<?php echo htmlspecialchars($form['phone_country_code']); ?>">
                     <input type="hidden" id="phone_country_iso" name="phone_country_iso" value="<?php echo htmlspecialchars($form['phone_country_iso']); ?>">
                     <div class="phone-field-shell">
-                        <select id="phone_country_select" required>
+                        <select id="phone_country_select" required style="display:none;">
                             <option value="">🌐 Code</option>
                         </select>
                         <input type="tel" id="phone_local" name="phone_local" required value="<?php echo htmlspecialchars($form['phone_local']); ?>" autocomplete="tel" placeholder="Enter mobile number">
-                    </div>
-                    <div class="d-flex align-items-center flex-wrap mt-2" style="gap: 10px;">
-                        <button type="button" id="verifyPhoneButton" class="btn btn-outline-primary btn-sm">Verify Number</button>
-                        <span id="phoneVerifyStatus" class="small font-weight-bold"></span>
                     </div>
                     <span class="error"><?php echo htmlspecialchars($errors['phone'] ?? ''); ?></span>
                 </div>
@@ -455,7 +427,7 @@ alert("Application Submitted Successfully!");
 function toggleDept() {
     var field = document.getElementById("otherDept");
     var select = document.getElementById("dept");
-    field.style.display = select.value === "Others" ? "block" : "none";
+    field.style.display = select.value === "others" ? "block" : "none";
 }
 
 function toggleProg() {
@@ -469,11 +441,16 @@ var phoneCountrySelect = document.getElementById("phone_country_select");
 var phoneHiddenInput = document.getElementById("phone");
 var phoneCountryCodeInput = document.getElementById("phone_country_code");
 var phoneCountryIsoInput = document.getElementById("phone_country_iso");
-var phoneVerifiedInput = document.getElementById("phone_verified");
-var verifiedPhoneInput = document.getElementById("verified_phone");
-var verifyPhoneButton = document.getElementById("verifyPhoneButton");
-var phoneVerifyStatus = document.getElementById("phoneVerifyStatus");
 var phoneError = document.querySelector("input[name='phone_local']").parentElement.parentElement.querySelector(".error");
+if (phoneHiddenInput && phoneHiddenInput.parentElement.classList.contains("iti")) {
+    phoneHiddenInput.parentElement.style.display = "none";
+}
+var phoneIti = window.intlTelInput(phoneInput, {
+    initialCountry: "in",
+    separateDialCode: true,
+    preferredCountries: ["in", "us", "gb", "ae"],
+    utilsScript: "https://cdn.jsdelivr.net/npm/intl-tel-input@18.1.1/build/js/utils.js"
+});
 
 var countryData = [
     { iso: "af", code: "+93", label: "🇦🇫 Afghanistan (+93)" },
@@ -713,19 +690,7 @@ function isValidInternationalPhone() {
 }
 
 function resetPhoneVerification() {
-    phoneVerifiedInput.value = "0";
-    verifiedPhoneInput.value = "";
     phoneHiddenInput.value = "";
-    phoneVerifyStatus.textContent = "";
-    phoneVerifyStatus.style.color = "";
-}
-
-function setPhoneVerified() {
-    syncPhoneHiddenFields();
-    phoneVerifiedInput.value = "1";
-    verifiedPhoneInput.value = phoneHiddenInput.value;
-    phoneVerifyStatus.textContent = "Number verified";
-    phoneVerifyStatus.style.color = "#1e7e34";
 }
 
 phoneInput.addEventListener("input", function () {
@@ -738,32 +703,16 @@ phoneCountrySelect.addEventListener("change", function () {
     syncPhoneHiddenFields();
 });
 
-verifyPhoneButton.addEventListener("click", function () {
+phoneInput.addEventListener("countrychange", function () {
+    var selected = phoneIti.getSelectedCountryData();
+    phoneCountrySelect.value = selected.iso2;
+    phoneCountryCodeInput.value = selected.dialCode ? "+" + selected.dialCode : "";
+    phoneCountryIsoInput.value = selected.iso2 || "";
+    resetPhoneVerification();
     syncPhoneHiddenFields();
-    if (!phoneCountryIsoInput.value) {
-        phoneError.textContent = "Please select a country";
-        resetPhoneVerification();
-        return;
-    }
-    if (!phoneInput.value.trim()) {
-        phoneError.textContent = "Mobile required";
-        resetPhoneVerification();
-        return;
-    }
-    if (!isValidInternationalPhone()) {
-        phoneError.textContent = "Enter a valid mobile number with country code";
-        resetPhoneVerification();
-        return;
-    }
-    phoneError.textContent = "";
-    setPhoneVerified();
 });
 
 syncPhoneHiddenFields();
-
-if (phoneVerifiedInput.value === "1" && verifiedPhoneInput.value !== "" && verifiedPhoneInput.value === phoneHiddenInput.value && isValidInternationalPhone()) {
-    setPhoneVerified();
-}
 
 document.getElementById("form").addEventListener("submit", function (e) {
     var agree = document.getElementById("agree");
@@ -784,9 +733,6 @@ document.getElementById("form").addEventListener("submit", function (e) {
         e.preventDefault();
     } else if (!isValidInternationalPhone()) {
         phoneError.textContent = "Enter a valid mobile number with country code";
-        e.preventDefault();
-    } else if (phoneVerifiedInput.value !== "1" || verifiedPhoneInput.value !== phoneHiddenInput.value) {
-        phoneError.textContent = "Please verify the mobile number";
         e.preventDefault();
     } else {
         phoneError.textContent = "";

@@ -9,7 +9,7 @@ $messages = [
     'updated' => ['success', 'Book details updated successfully.'],
     'deleted' => ['success', 'Book removed from New Arrivals.'],
     'invalid' => ['danger', 'Please enter a book title.'],
-    'upload_error' => ['danger', 'Cover upload failed. Use a JPG, PNG, or WEBP image no larger than 2 MB.'],
+    'upload_error' => ['danger', 'Cover upload failed. Use a JPG, PNG, or WEBP image no larger than 500 KB.'],
 ];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_arrival'])) {
@@ -60,7 +60,7 @@ $books = $pdo->query('SELECT * FROM new_arrivals ORDER BY display_order ASC, arr
         <div class="row"><div class="form-group col-md-6"><label>Book title *</label><input class="form-control" name="title" maxlength="255" required></div><div class="form-group col-md-6"><label>Author</label><input class="form-control" name="author" maxlength="255"></div>
         <div class="form-group col-md-6"><label>Publisher</label><input class="form-control" name="publisher" maxlength="255"></div><div class="form-group col-md-6"><label>ISBN</label><input class="form-control" name="isbn" maxlength="50"></div>
         <div class="form-group col-md-6"><label>Arrival date</label><input type="date" class="form-control" name="arrival_date"></div><div class="form-group col-md-3"><label>Display order</label><input type="number" class="form-control" name="display_order" value="0"></div>
-        <div class="form-group col-md-3"><label>Cover photo</label><input type="file" class="form-control-file" name="image" accept="image/jpeg,image/png,image/webp"><small class="form-text text-muted">JPG, PNG, WEBP; max 2 MB.</small></div>
+        <div class="form-group col-md-3"><label>Cover photo</label><input type="file" class="form-control-file" name="image" accept="image/jpeg,image/png,image/webp"><small class="form-text text-muted">JPG, PNG, WEBP; max 500 KB.</small></div>
         <div class="form-group col-md-6"><label>Catalogue / details URL</label><input type="url" class="form-control" name="catalogue_url" maxlength="500" placeholder="https://..."></div><div class="form-group col-md-6"><label>Description</label><textarea class="form-control" name="description" rows="2"></textarea></div></div>
         <div class="custom-control custom-checkbox mb-3"><input type="checkbox" class="custom-control-input" id="new-arrival-visible" name="is_visible" checked><label class="custom-control-label" for="new-arrival-visible">Show on homepage</label></div>
         <button class="btn btn-primary" name="add_arrival" value="1"><i class="fas fa-plus mr-1"></i> Add Book</button>

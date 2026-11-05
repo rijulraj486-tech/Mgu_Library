@@ -1,5 +1,34 @@
 <?php
 
+function mgu_library_hours_ensure_display_columns(PDO $pdo): void
+{
+    $columns = [
+        'show_on_banner' => 'TINYINT(1) NOT NULL DEFAULT 1',
+        'show_on_hours' => 'TINYINT(1) NOT NULL DEFAULT 1',
+        'show_on_contact' => 'TINYINT(1) NOT NULL DEFAULT 1',
+    ];
+
+    foreach ($columns as $column => $definition) {
+        $exists = $pdo->query("SHOW COLUMNS FROM library_hours LIKE " . $pdo->quote($column))->fetchColumn();
+        if ($exists !== false) {
+            continue;
+        }
+        try {
+            $pdo->exec("ALTER TABLE library_hours ADD COLUMN {$column} {$definition}");
+        } catch (PDOException $exception) {
+            error_log("Library hours display column {$column} is unavailable: " . $exception->getMessage());
+        }
+    }
+}
+
+function mgu_library_hours_for_surface(array $rows, string $surface): array
+{
+    $column = 'show_on_' . $surface;
+    return array_values(array_filter($rows, static function (array $row) use ($column): bool {
+        return !array_key_exists($column, $row) || (int) $row[$column] === 1;
+    }));
+}
+
 function mgu_library_day_matches(string $day_range, int $day_number): bool
 {
     $day_map = [

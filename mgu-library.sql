@@ -284,6 +284,9 @@ CREATE TABLE `library_hours` (
   `timing` varchar(255) NOT NULL,
   `notes` varchar(255) DEFAULT NULL,
   `display_order` int(11) NOT NULL DEFAULT 0,
+  `show_on_banner` tinyint(1) NOT NULL DEFAULT 1,
+  `show_on_hours` tinyint(1) NOT NULL DEFAULT 1,
+  `show_on_contact` tinyint(1) NOT NULL DEFAULT 1,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=6 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;

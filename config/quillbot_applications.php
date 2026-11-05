@@ -3,6 +3,11 @@
 if (!function_exists('ensure_quillbot_applications_table')) {
     function ensure_quillbot_applications_table(PDO $pdo): void
     {
+        $table_exists = $pdo->query("SHOW TABLES LIKE 'quillbot_applications'")->fetchColumn();
+        if ($table_exists !== false) {
+            return;
+        }
+
         $pdo->exec("CREATE TABLE IF NOT EXISTS quillbot_applications (
             id INT UNSIGNED NOT NULL AUTO_INCREMENT,
             name VARCHAR(150) NOT NULL,

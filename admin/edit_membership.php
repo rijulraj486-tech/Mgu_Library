@@ -41,10 +41,12 @@ function upload_file($field, $existing) {
     $allowed_types = in_array($field, ['photo', 'signature'], true)
         ? $image_types
         : $image_types + ['application/pdf' => 'pdf'];
-    $file_name = mgu_upload_file($_FILES[$field], $upload_dir, $allowed_types);
+    $file_name = mgu_upload_private_file($_FILES[$field], $upload_dir, $allowed_types);
     if ($file_name !== false && $file_name !== '') {
-        if (!empty($existing) && file_exists($uploads_root . ltrim($existing, '/\\'))) {
-            unlink($uploads_root . ltrim($existing, '/\\'));
+        $private_root = realpath($upload_dir);
+        $existing_path = $private_root ? realpath($uploads_root . ltrim((string) $existing, '/\\')) : false;
+        if ($private_root && $existing_path && strpos($existing_path, $private_root . DIRECTORY_SEPARATOR) === 0 && is_file($existing_path)) {
+            unlink($existing_path);
         }
         return 'private/memberships/' . $file_name;
     }
